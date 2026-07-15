@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add mobile and tablet responsiveness for returns list page (ORDERS-7771)
 - Implement guest return portal page (ORDERS-7736) [#2696](https://github.com/bigcommerce/cornerstone/pull/2696)
 - Update error message for create return page (ORDERS-7886) [#2698](https://github.com/bigcommerce/cornerstone/pull/2698)
+- Add client side validation on guest return portal (ORDERS-7736) [#2703](https://github.com/bigcommerce/cornerstone/pull/2703)
 
 ## 6.23.0 (12-08-2026)
 - Update stencil-utils version to 6.23.1 [#2756](https://github.com/bigcommerce/cornerstone/pull/2756)

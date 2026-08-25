@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add accessibility to guest return portal entry form: main landmark, named form, inline error linking with `aria-invalid`, live-region lookup announcements, and focus to the first invalid field on failed submit (ORDERS-7876)
 - Add a translatable page `<title>` to the create return and guest return portal pages for accessibility (WCAG 2.4.2) and SEO (ORDERS-7945)
 - Add sum of item prices ("Total") to the returns list and return details pages, and align returns terminology ("Date submitted", "Quantity", "Total")
+- Add "Go to return portal link" for web pages with the option enabled [#2731](https://github.com/bigcommerce/cornerstone/pull/2731)
 
 ## 6.23.0 (12-08-2026)
 - Update stencil-utils version to 6.23.1 [#2756](https://github.com/bigcommerce/cornerstone/pull/2756)

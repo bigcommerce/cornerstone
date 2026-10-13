@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add sum of item prices ("Total") to the returns list and return details pages, and align returns terminology ("Date submitted", "Quantity", "Total")
 - Add "Go to return portal link" for web pages with the option enabled [#2731](https://github.com/bigcommerce/cornerstone/pull/2731)
 - QOL redirect for account shoppers using the guest return portal [#2741](https://github.com/bigcommerce/cornerstone/pull/2741)
+- Align create return page with the control panel: right-aligned Total column, show max quantity under the input when the full quantity can't be returned, Return reason before Preferred resolution, add a Cancel button, replace the quantity select with the +/- stepper, and disable reason and resolution until a quantity is chosen (ORDERS-8078)
 
 ## 6.23.0 (12-08-2026)
 - Update stencil-utils version to 6.23.1 [#2756](https://github.com/bigcommerce/cornerstone/pull/2756)

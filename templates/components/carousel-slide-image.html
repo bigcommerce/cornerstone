@@ -1,0 +1,15 @@
+{{#if @first}}
+    {{> components/common/responsive-img
+        image=stencil_image
+        class="heroCarousel-image"
+        fallback_size='1280w'
+        lazyload='disabled'
+    }}
+{{else}}
+    {{> components/common/responsive-img
+        image=stencil_image
+        class="heroCarousel-image"
+        fallback_size='1280w'
+        lazyload='lazyload'
+    }}
+{{/if}}

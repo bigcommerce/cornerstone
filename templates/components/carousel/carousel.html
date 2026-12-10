@@ -12,18 +12,18 @@
     {{#each carousel.slides}}
         {{#if button_text}}
             <div data-hero-slide="{{@index}}">
-                {{> components/carousel-slide-body}}
+                {{> components/carousel/carousel-slide-body}}
             </div>
         {{else}}
             <a href="{{url}}" data-hero-slide="{{@index}}" aria-label="{{#if this.alt_text.length '!=' 0}}{{this.alt_text}}{{else}}{{lang 'carousel.slide_number' slide_number=(add @index 1)}}{{/if}}">
-                {{> components/carousel-slide-body}}
+                {{> components/carousel/carousel-slide-body}}
             </a>
         {{/if}}
     {{/each}}
     {{#if carousel.slides.length '>' 1}}
-        {{> components/carousel-content-announcement}}
+        {{> components/carousel/carousel-content-announcement}}
         {{#if play_pause_button}}
-            {{> components/carousel-play-pause-button}}
+            {{> components/carousel/carousel-play-pause-button}}
         {{/if}}
     {{/if}}
 </section>

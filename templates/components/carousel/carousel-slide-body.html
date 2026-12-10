@@ -1,14 +1,14 @@
 <div class="heroCarousel-slide {{#if @root.theme_settings.homepage_stretch_carousel_images}}stretch{{/if}} {{#if @first}}heroCarousel-slide--first{{/if}}">
     {{#if button_text}}
         <a href="{{url}}" class="heroCarousel-image-wrapper">
-            {{> components/carousel-slide-image}}
+            {{> components/carousel/carousel-slide-image}}
         </a>
     {{else}}
         <div class="heroCarousel-image-wrapper">
-            {{> components/carousel-slide-image}}
+            {{> components/carousel/carousel-slide-image}}
         </div>
     {{/if}}
     {{#or heading text button_text}}
-        {{> components/carousel-content}}
+        {{> components/carousel/carousel-content}}
     {{/or}}
 </div>

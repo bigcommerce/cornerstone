@@ -121,14 +121,14 @@
                         {{/if}}
                     </div>
                     <label class="newReturn-controlLabel" id="newReturn-reasonLabel-{{id}}" for="reason-{{id}}">{{lang 'account.returns.reason_header'}}</label>
-                    <select class="form-select form-select--small" id="reason-{{id}}" aria-labelledby="newReturn-reasonLabel-{{id}}" disabled>
+                    <select class="form-select form-select--small" id="reason-{{id}}" aria-labelledby="newReturn-reasonLabel-{{id}} newReturn-itemName-{{id}}" disabled>
                         <option value="">{{lang 'account.returns.select_reason'}}</option>
                         {{#each ../../reasons}}
                             <option value="{{id}}">{{nameForShopper}}</option>
                         {{/each}}
                     </select>
                     <label class="newReturn-controlLabel" id="newReturn-resolutionLabel-{{id}}" for="resolution-{{id}}">{{lang 'account.returns.request'}}</label>
-                    <select class="form-select form-select--small" id="resolution-{{id}}" aria-labelledby="newReturn-resolutionLabel-{{id}}" disabled>
+                    <select class="form-select form-select--small" id="resolution-{{id}}" aria-labelledby="newReturn-resolutionLabel-{{id}} newReturn-itemName-{{id}}" disabled>
                         <option value="">{{lang 'account.returns.select_resolution'}}</option>
                         {{#each ../../resolutions}}
                             <option value="{{resolutionType}}">{{label}}</option>

@@ -9,6 +9,7 @@
 {{~inject 'storefrontApiToken' settings.storefront_api.token}}
 {{~inject 'returnCancelConfirmMessage' (lang 'account.returns.cancel_confirm_message')}}
 {{~inject 'returnCancelConfirmBody' (lang 'account.returns.cancel_confirm_body')}}
+{{~inject 'returnCancellingMessage' (lang 'account.returns.cancelling')}}
 
 {{> components/common/breadcrumbs breadcrumbs=breadcrumbs}}
 <h1 class="page-heading">{{lang 'account.returns.heading'}}</h1>
@@ -17,6 +18,7 @@
 {{#if return_detail}}
     <main class="returnDetails" data-return-details>
         <div class="loadingOverlay"></div>
+        <p class="aria-description--hidden" role="status" aria-atomic="true" data-return-cancel-status></p>
 
         <div id="return-cancel-error" class="alertBox alertBox--error returnDetails-error" style="display: none;" role="alert">
             <p class="returnDetails-errorHeading">{{lang 'account.returns.cancel_error_heading'}}</p>

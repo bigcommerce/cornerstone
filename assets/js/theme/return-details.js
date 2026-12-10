@@ -21,7 +21,12 @@ export default class ReturnDetails extends Account {
         // Without a return ID the cancel mutation can't run, so leave the button inert.
         if (!this.returnId) return;
 
-        cancelBtn.addEventListener('click', () => this.openCancelModal(cancelBtn));
+        cancelBtn.addEventListener('click', () => {
+            // aria-disabled (not native disabled) keeps the button focusable so the modal can
+            // restore focus to it while cancellation is pending; block reopening here instead.
+            if (this.isCancelling) return;
+            this.openCancelModal(cancelBtn);
+        });
     }
 
     // Confirmation modal — uses the shared alert modal (showAlertModal), the same
@@ -44,8 +49,10 @@ export default class ReturnDetails extends Account {
 
         const cancelBtn = this.root.querySelector('[data-return-cancel]');
         const overlay = this.root.querySelector('.loadingOverlay');
-        if (cancelBtn) cancelBtn.disabled = true;
+        if (cancelBtn) cancelBtn.setAttribute('aria-disabled', 'true');
         if (overlay) overlay.style.display = 'block';
+        this.root.setAttribute('aria-busy', 'true');
+        this.announce(this.context.returnCancellingMessage);
         this.clearError();
 
         try {
@@ -63,12 +70,21 @@ export default class ReturnDetails extends Account {
             this.showError(this.context.genericError);
         } finally {
             this.isCancelling = false;
-            if (cancelBtn) cancelBtn.disabled = false;
+            if (cancelBtn) cancelBtn.removeAttribute('aria-disabled');
             if (overlay) overlay.style.display = '';
+            this.root.removeAttribute('aria-busy');
         }
     }
 
+    announce(message) {
+        const liveRegion = this.root.querySelector('[data-return-cancel-status]');
+        if (liveRegion) liveRegion.textContent = message || '';
+    }
+
     showError(message) {
+        // Clear the progress message so it isn't re-read alongside the role="alert" error.
+        this.announce('');
+
         const errorBox = document.getElementById('return-cancel-error');
         if (!errorBox) return;
 
@@ -114,7 +130,11 @@ export default class ReturnDetails extends Account {
                 }`,
                 variables: { input: { returnId } },
             }),
-        }).then(response => response.json());
+        }).then(response => {
+            // fetch resolves on HTTP errors too; treat them as failures so the caller shows the error.
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        });
     }
 
     getErrorMessages(response) {

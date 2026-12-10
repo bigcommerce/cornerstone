@@ -145,8 +145,10 @@ export default class CreateReturn extends PageManager {
         // aria-disabled (not the native disabled attr) keeps the button keyboard/SR reachable while invalid.
         // Only describe why it's inactive; when valid the button label ("Submit Return") is enough on
         // its own, so drop the description to avoid a redundant duplicate announcement.
+        // The hint describes why the form is invalid, so it tracks validity only; an in-flight
+        // request keeps the button aria-disabled without the hint.
         const isValid = hasValidItems && this.isAdditionalNoteValid();
-        submitBtn.setAttribute('aria-disabled', String(!isValid));
+        submitBtn.setAttribute('aria-disabled', String(!isValid || Boolean(this.isSubmitting)));
         if (isValid) {
             submitBtn.removeAttribute('aria-describedby');
         } else {
@@ -259,7 +261,11 @@ export default class CreateReturn extends PageManager {
                 }`,
                 variables: { input },
             }),
-        }).then(response => response.json());
+        }).then(response => {
+            // fetch resolves on HTTP errors too; treat them as failures so the caller shows the error.
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        });
     }
 
     // Focus moves to the confirmation heading, which is what announces success to SR users.
@@ -319,6 +325,11 @@ export default class CreateReturn extends PageManager {
         const isValid = this.isAdditionalNoteValid();
 
         if (field) field.classList.toggle('form-field--error', !isValid);
+        const noteEl = document.querySelector('[data-new-return-note]');
+        if (noteEl) {
+            if (isValid) noteEl.removeAttribute('aria-invalid');
+            else noteEl.setAttribute('aria-invalid', 'true');
+        }
         if (errorEl) {
             errorEl.textContent = isValid ? '' : (this.context.additionalNoteTooLongError || '');
             errorEl.style.display = isValid ? 'none' : '';

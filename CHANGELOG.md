@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Draft
+- Add three new pages for the up-coming new order returns experience. Includes pages for requesting a return, viewing a return and a portal for guest shoppers to request returns. [#2667](https://github.com/bigcommerce/cornerstone/pull/2667)
 
 ## 6.23.0 (12-08-2026)
 - Update stencil-utils version to 6.23.1 [#2756](https://github.com/bigcommerce/cornerstone/pull/2756)

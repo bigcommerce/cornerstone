@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Draft
-- Add a shipping destination button and modal to the header [#NNNN](https://github.com/bigcommerce/cornerstone/pull/NNNN)
+- Add a shipping destination button and modal to the header [#2758](https://github.com/bigcommerce/cornerstone/pull/2758)
 
 ## 6.23.0 (12-08-2026)
 - Update stencil-utils version to 6.23.1 [#2756](https://github.com/bigcommerce/cornerstone/pull/2756)

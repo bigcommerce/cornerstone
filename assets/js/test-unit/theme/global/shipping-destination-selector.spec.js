@@ -1,7 +1,10 @@
 import $ from 'jquery';
+import '../../../theme/global/jquery-migrate';
 import shippingDestinationSelector from '../../../theme/global/shipping-destination-selector';
 import modalFactory, { ModalEvents } from '../../../theme/global/modal';
 import mobileMenuToggleFactory from '../../../theme/global/mobile-menu-toggle';
+import foundation from '../../../theme/global/foundation';
+import menuFactory from '../../../theme/global/menu';
 
 const context = {
     shippingDestinationSubdivisionPlaceholder: 'Select a state / region',
@@ -31,7 +34,7 @@ const html = `
                 </ul>
             </nav>
             <a data-mobile-menu-toggle="menu">Menu</a>
-            <nav id="menu">
+            <nav id="menu" data-menu>
                 <ul class="navPages-list navPages-list--user">
                     <li class="navPages-item">
                         <a class="navPages-action" href="#"
@@ -114,7 +117,9 @@ describe('ShippingDestinationSelector', () => {
 
     afterEach(() => {
         $root.remove();
+        $('#modal-shipping-destination, .modal-background').remove();
         $('body').removeClass();
+        window.Foundation.libs.reveal.locked = false;
     });
 
     it('shows "Choose shipping destination" in the header and the mobile menu before Apply', () => {
@@ -125,8 +130,15 @@ describe('ShippingDestinationSelector', () => {
     });
 
     it('does not open the modal on init', () => {
+        const onOpen = jasmine.createSpy('open');
+        $(document).on(ModalEvents.open, onOpen);
+        foundation($(document));
+        menuFactory();
+        mobileMenuToggleFactory();
         init();
+        $(document).off(ModalEvents.open, onOpen);
 
+        expect(onOpen).not.toHaveBeenCalled();
         expect($('#modal-shipping-destination').hasClass('open')).toBe(false);
         expect($('body').hasClass('has-activeModal')).toBe(false);
     });
@@ -215,6 +227,16 @@ describe('ShippingDestinationSelector', () => {
         expect(labelTexts()).toEqual(['United Kingdom', 'United Kingdom']);
         expect(selector.shippingDestination).toEqual({ countryCode: 'GB', subdivisionCode: '', postalCode: '' });
         expect(modal.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a country name with HTML characters as text in the labels', () => {
+        init();
+        spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
+        chooseCountry('AT');
+        submit();
+
+        expect(labelTexts()).toEqual(['Austria <b>', 'Austria <b>']);
+        expect($labels().find('b').length).toBe(0);
     });
 
     it('applies the subdivision and the trimmed postcode', () => {
@@ -321,12 +343,54 @@ describe('ShippingDestinationSelector', () => {
         expect(optionalText()).toBe('State or region and postcode are optional.');
     });
 
-    it('hides the mobile menu when the mobile entry is clicked', () => {
-        init();
-        const mobileMenu = mobileMenuToggleFactory();
-        spyOn(mobileMenu, 'hide');
-        $('#menu a[data-reveal-id="modal-shipping-destination"]').trigger('click');
+    describe('with Foundation and the menu', () => {
+        let onOpen;
 
-        expect(mobileMenu.hide).toHaveBeenCalled();
+        function click($trigger) {
+            const event = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+            $trigger[0].dispatchEvent(event);
+
+            return event;
+        }
+
+        beforeEach(() => {
+            foundation($(document));
+            menuFactory();
+            mobileMenuToggleFactory();
+            init();
+            onOpen = jasmine.createSpy('open');
+            $('#modal-shipping-destination').on(ModalEvents.open, onOpen);
+        });
+
+        it('opens the modal from the mobile entry and hides the mobile menu', () => {
+            const mobileMenu = mobileMenuToggleFactory();
+            spyOn(mobileMenu, 'hide').and.callThrough();
+            const event = click($('#menu a[data-reveal-id="modal-shipping-destination"]'));
+
+            expect(onOpen).toHaveBeenCalledTimes(1);
+            expect(event.defaultPrevented).toBe(true);
+            expect(mobileMenu.hide).toHaveBeenCalled();
+        });
+
+        it('opens the modal from the header link', () => {
+            const event = click($('.navUser a[data-reveal-id="modal-shipping-destination"]'));
+
+            expect(onOpen).toHaveBeenCalledTimes(1);
+            expect(event.defaultPrevented).toBe(true);
+        });
+
+        it('focuses the country select after the mobile entry opens the modal', done => {
+            const $trigger = $('#menu a[data-reveal-id="modal-shipping-destination"]');
+            const modal = modalFactory('#modal-shipping-destination')[0];
+
+            $('#modal-shipping-destination').one(ModalEvents.opened, () => {
+                expect(modal.$preModalFocusedEl).not.toBeNull();
+                expect(document.activeElement).toBe($country[0]);
+                done();
+            });
+
+            $trigger[0].focus();
+            click($trigger);
+        });
     });
 });

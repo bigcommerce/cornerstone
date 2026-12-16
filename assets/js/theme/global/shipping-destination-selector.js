@@ -139,8 +139,11 @@ export class ShippingDestinationSelector {
         this.$countryCode.trigger('focus');
     }
 
-    onMobileTriggerClick() {
+    onMobileTriggerClick(event) {
+        // Menu stops the click propagation inside #menu, so Foundation Reveal does not get this click.
+        event.preventDefault();
         mobileMenuToggleFactory().hide();
+        this.$modal.foundation('reveal', 'open');
     }
 
     onSubmit(event) {

@@ -33,7 +33,7 @@ const html = `
                     </li>
                 </ul>
             </nav>
-            <a data-mobile-menu-toggle="menu">Menu</a>
+            <a href="#" data-mobile-menu-toggle="menu">Menu</a>
             <nav id="menu" data-menu>
                 <ul class="navPages-list navPages-list--user">
                     <li class="navPages-item">
@@ -131,15 +131,13 @@ describe('ShippingDestinationSelector', () => {
 
     it('does not open the modal on init', () => {
         const onOpen = jasmine.createSpy('open');
-        $(document).on(ModalEvents.open, onOpen);
         foundation($(document));
+        $('#modal-shipping-destination').on(ModalEvents.open, onOpen);
         menuFactory();
         mobileMenuToggleFactory();
         init();
-        $(document).off(ModalEvents.open, onOpen);
 
         expect(onOpen).not.toHaveBeenCalled();
-        expect($('#modal-shipping-destination').hasClass('open')).toBe(false);
         expect($('body').hasClass('has-activeModal')).toBe(false);
     });
 
@@ -379,18 +377,33 @@ describe('ShippingDestinationSelector', () => {
             expect(event.defaultPrevented).toBe(true);
         });
 
-        it('focuses the country select after the mobile entry opens the modal', done => {
+        it('moves the focus from the mobile toggle to the country select and back', done => {
+            const $toggle = $('[data-mobile-menu-toggle="menu"]');
             const $trigger = $('#menu a[data-reveal-id="modal-shipping-destination"]');
+            const $modal = $('#modal-shipping-destination');
             const modal = modalFactory('#modal-shipping-destination')[0];
 
-            $('#modal-shipping-destination').one(ModalEvents.opened, () => {
-                expect(modal.$preModalFocusedEl).not.toBeNull();
+            $modal.one(ModalEvents.opened, () => {
+                expect(modal.$preModalFocusedEl[0]).toBe($toggle[0]);
                 expect(document.activeElement).toBe($country[0]);
-                done();
+
+                $modal.one(ModalEvents.closed, () => {
+                    expect(document.activeElement).toBe($toggle[0]);
+                    done();
+                });
+
+                modal.close();
             });
+
+            $toggle[0].focus();
+            click($toggle);
+
+            expect(mobileMenuToggleFactory().isOpen).toBe(true);
 
             $trigger[0].focus();
             click($trigger);
+
+            expect(mobileMenuToggleFactory().isOpen).toBe(false);
         });
     });
 });

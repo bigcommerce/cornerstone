@@ -77,7 +77,7 @@ const html = `
                         <label class="form-label" for="shipping-destination-postal-code">Enter a postcode</label>
                         <input class="form-input" type="text" id="shipping-destination-postal-code" name="postalCode" disabled>
                     </div>
-                    <div class="alertBox alertBox--info" role="status">
+                    <div class="alertBox alertBox--info" role="status" data-shipping-destination-optional>
                         <p class="alertBox-column alertBox-message">
                             <span>State or region and postcode are optional.</span>
                         </p>
@@ -144,6 +144,7 @@ describe('ShippingDestinationSelector', () => {
     };
     const optionalText = () => $('.alertBox--info .alertBox-message').text().trim();
     const isHidden = $element => $element.css('display') === 'none';
+    const $optional = () => $('[data-shipping-destination-optional]');
     const $subdivisionField = () => $subdivision.closest('.form-field');
     const $postalCodeField = () => $postalCode.closest('.form-field');
     const $divider = () => $('[data-shipping-destination-divider]');
@@ -779,23 +780,41 @@ describe('ShippingDestinationSelector', () => {
         expect($field.find('.form-inlineMessage').length).toBe(0);
     });
 
-    it('keeps the optional text visible', async () => {
-        init();
-        await open();
+    describe('the optional text', () => {
+        it('is hidden when only the country field is shown', async () => {
+            init();
+            await open();
 
-        expect(optionalText()).toBe('State or region and postcode are optional.');
+            expect(isHidden($optional())).toBe(true);
+        });
 
-        chooseCountry('US');
+        it('is shown for a country with subdivisions', async () => {
+            mockGetByName({ requiresPostalCodes: false });
+            init();
+            await open();
+            chooseCountry('US');
 
-        expect(optionalText()).toBe('State or region and postcode are optional.');
+            expect(isHidden($optional())).toBe(false);
+            expect(optionalText()).toBe('State or region and postcode are optional.');
+        });
 
-        chooseCountry('GB');
+        it('is shown for a country with postcodes and no subdivisions', async () => {
+            init();
+            await open();
+            chooseCountry('GB');
 
-        expect(optionalText()).toBe('State or region and postcode are optional.');
+            expect(isHidden($optional())).toBe(false);
+            expect(optionalText()).toBe('State or region and postcode are optional.');
+        });
 
-        selector.showFieldError($postalCode);
+        it('is hidden for a country with no subdivisions and no postcodes', async () => {
+            mockGetByName({ requiresPostalCodes: false });
+            init();
+            await open();
+            chooseCountry('GB');
 
-        expect(optionalText()).toBe('State or region and postcode are optional.');
+            expect(isHidden($optional())).toBe(true);
+        });
     });
 
     describe('with Foundation and the menu', () => {

@@ -68,6 +68,7 @@ export class ShippingDestinationSelector {
         this.$apply = $('button[type="submit"]', this.$form);
         this.$divider = $('[data-shipping-destination-divider]', this.$form);
         this.$hr = this.$divider.prev('hr');
+        this.$optional = $('[data-shipping-destination-optional]', this.$form);
         this.$labels = $('[data-shipping-destination-label]');
         this.$menu = $('#menu');
 
@@ -158,6 +159,7 @@ export class ShippingDestinationSelector {
             this.$divider.text(shippingDestinationPostalCodeDividerNoSubdivisions);
         }
 
+        this.renderOptional(subdivisions.length > 0);
         this.$subdivisionCode.prop('disabled', subdivisions.length === 0);
         this.$postalCode.prop('disabled', !country);
         this.$apply.prop('disabled', !country);
@@ -184,11 +186,20 @@ export class ShippingDestinationSelector {
                 this.$hr.show();
                 this.$divider.show();
                 this.$postalCodeField.show();
+                this.renderOptional(true);
             } else {
                 this.hidePostalCode();
                 this.$postalCode.val('');
             }
         });
+    }
+
+    renderOptional(isShown) {
+        if (isShown) {
+            this.$optional.show();
+        } else {
+            this.$optional.hide();
+        }
     }
 
     hidePostalCode() {

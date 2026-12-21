@@ -380,6 +380,32 @@ describe('ShippingDestinationSelector', () => {
         expect($subdivision.val()).toBe('ZH');
     });
 
+    it('keeps an applied empty state for a country with one subdivision on the next open', async () => {
+        init([
+            { country: { code: 'CH', name: 'Switzerland', subdivisions: [{ code: 'ZH', name: 'Zurich' }] } },
+            selectableShippingDestinations[1],
+        ]);
+        await open();
+        spyOn(selector.modal, 'close');
+        chooseCountry('CH');
+        $subdivision.val('');
+        await submit();
+        await open();
+
+        expect($country.val()).toBe('CH');
+        expect($subdivision.val()).toBe('');
+    });
+
+    it('removes the country error when the country changes', async () => {
+        init();
+        await open();
+        selector.showFieldError($country);
+        chooseCountry('GB');
+
+        expect($country.closest('.form-field').hasClass('form-field--error')).toBe(false);
+        expect($country.closest('.form-field').find('.form-inlineMessage').length).toBe(0);
+    });
+
     it('shows the state list for more subdivisions', async () => {
         init();
         await open();
@@ -835,6 +861,72 @@ describe('ShippingDestinationSelector', () => {
             click($trigger);
 
             expect(mobileMenuToggleFactory().isOpen).toBe(false);
+        });
+
+        describe.each([200, 600])('when the list response takes %i ms', delay => {
+            const $modal = () => $('#modal-shipping-destination');
+            const nextEvent = name => new Promise(resolve => { $modal().one(name, resolve); });
+            const $headerTrigger = () => $('.navUser a[data-reveal-id="modal-shipping-destination"]');
+
+            beforeEach(() => {
+                global.fetch = jest.fn((url, config) => {
+                    if (!JSON.parse(config.body).query.includes('selectableShippingDestinations')) {
+                        return Promise.reject(new Error('network'));
+                    }
+
+                    return new Promise(resolve => {
+                        setTimeout(() => resolve({ json: () => Promise.resolve(listBody(selectableShippingDestinations)) }), delay);
+                    });
+                });
+            });
+
+            async function openFrom($trigger) {
+                const events = Promise.all([nextEvent(ModalEvents.opened), nextEvent(ModalEvents.loaded)]);
+
+                $trigger[0].focus();
+                click($trigger);
+                await events;
+            }
+
+            async function closeModal() {
+                const closed = nextEvent(ModalEvents.closed);
+
+                selector.modal.close();
+                await closed;
+            }
+
+            it('returns the focus to the header trigger after close', async () => {
+                await openFrom($headerTrigger());
+
+                expect(document.activeElement).toBe($country[0]);
+
+                await closeModal();
+
+                expect(document.activeElement).toBe($headerTrigger()[0]);
+            });
+
+            it('returns the focus to the mobile toggle after close', async () => {
+                const $toggle = $('[data-mobile-menu-toggle="menu"]');
+
+                $toggle[0].focus();
+                click($toggle);
+                await openFrom($('#menu a[data-reveal-id="modal-shipping-destination"]'));
+
+                expect(document.activeElement).toBe($country[0]);
+
+                await closeModal();
+
+                expect(document.activeElement).toBe($toggle[0]);
+            });
+
+            it('gives the trigger to the genericError alert', async () => {
+                await openFrom($headerTrigger());
+                jest.spyOn(alertModal(), 'open').mockImplementation(() => {});
+                chooseCountry('GB');
+                await submit();
+
+                expect(alertModal().$preModalFocusedEl[0]).toBe($headerTrigger()[0]);
+            });
         });
     });
 });

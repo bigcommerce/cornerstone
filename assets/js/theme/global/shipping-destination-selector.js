@@ -264,6 +264,7 @@ export class ShippingDestinationSelector {
         this.fillForm(this.shippingDestination);
 
         if (this.shouldRequestSelectableShippingDestinations) {
+            this.modal.$preModalFocusedEl = $(document.activeElement);
             this.requestSelectableShippingDestinations();
         }
     }

@@ -1,4 +1,5 @@
 import $ from 'jquery';
+import utils from '@bigcommerce/stencil-utils';
 import '../../../theme/global/jquery-migrate';
 import shippingDestinationSelector from '../../../theme/global/shipping-destination-selector';
 import modalFactory, { ModalEvents, alertModal } from '../../../theme/global/modal';
@@ -9,8 +10,9 @@ import menuFactory from '../../../theme/global/menu';
 const context = {
     gqlToken: 'gql-token',
     genericError: 'An error has happened. Please reload the page.',
+    secureBaseUrl: 'https://store.example.com',
+    state_error: 'There was a problem retrieving states/provinces',
     shippingDestinationSubdivisionPlaceholder: 'Select a state / region',
-    shippingDestinationSubdivisionNotAvailable: 'Not available',
     shippingDestinationPostalCodeDivider: 'or enter a postcode',
     shippingDestinationPostalCodeDividerNoSubdivisions: 'enter a postcode',
     shippingDestinationPostalCodeError: 'We do not ship to this destination.',
@@ -141,6 +143,16 @@ describe('ShippingDestinationSelector', () => {
         await flushPromises();
     };
     const optionalText = () => $('.alertBox--info .alertBox-message').text().trim();
+    const isHidden = $element => $element.css('display') === 'none';
+    const $subdivisionField = () => $subdivision.closest('.form-field');
+    const $postalCodeField = () => $postalCode.closest('.form-field');
+    const $divider = () => $('[data-shipping-destination-divider]');
+    const $hr = () => $('[data-shipping-destination-form] hr');
+
+    function mockGetByName(data) {
+        return jest.spyOn(utils.api.country, 'getByName')
+            .mockImplementation((name, options, callback) => callback(null, { data }));
+    }
 
     function init(list = selectableShippingDestinations) {
         mockGraphql({ list });
@@ -158,6 +170,7 @@ describe('ShippingDestinationSelector', () => {
 
     beforeEach(() => {
         $root = $(html).appendTo(document.body);
+        mockGetByName({ requiresPostalCodes: true });
     });
 
     afterEach(() => {
@@ -166,6 +179,7 @@ describe('ShippingDestinationSelector', () => {
         $('body').removeClass();
         window.Foundation.libs.reveal.locked = false;
         delete global.fetch;
+        jest.restoreAllMocks();
     });
 
     it('does not start without the modal in the page', () => {
@@ -317,15 +331,113 @@ describe('ShippingDestinationSelector', () => {
         expect($('[data-shipping-destination-divider]').text()).toBe('or enter a postcode');
     });
 
-    it('shows "Not available" for a country with no subdivisions', async () => {
+    it('shows only the country field when no country is chosen', async () => {
+        init();
+        await open();
+
+        expect(isHidden($country.closest('.form-field'))).toBe(false);
+        expect(isHidden($subdivisionField())).toBe(true);
+        expect(isHidden($hr())).toBe(true);
+        expect(isHidden($divider())).toBe(true);
+        expect(isHidden($postalCodeField())).toBe(true);
+        expect(utils.api.country.getByName).not.toHaveBeenCalled();
+    });
+
+    it('preselects the only country', async () => {
+        init([selectableShippingDestinations[0]]);
+        await open();
+
+        expect($country.val()).toBe('US');
+        expect(isHidden($subdivisionField())).toBe(false);
+        expect(optionValues($subdivision)).toEqual(['', 'CA', 'NY']);
+        expect(labelTexts()).toEqual(['Choose shipping destination', 'Choose shipping destination']);
+        expect(selector.shippingDestination).toBeNull();
+    });
+
+    it('shows the list when there are more countries', async () => {
+        init();
+        await open();
+
+        expect($country.val()).toBe('');
+        expect(optionValues($country)).toEqual(['', 'AT', 'GB', 'US']);
+    });
+
+    it('hides the state field for a country with no subdivisions', async () => {
         init();
         await open();
         chooseCountry('GB');
 
-        expect(optionTexts($subdivision)).toEqual(['Not available']);
-        expect($subdivision.prop('disabled')).toBe(true);
-        expect($postalCode.prop('disabled')).toBe(false);
-        expect($('[data-shipping-destination-divider]').text()).toBe('enter a postcode');
+        expect(isHidden($subdivisionField())).toBe(true);
+        expect($divider().text()).toBe('enter a postcode');
+    });
+
+    it('preselects the only subdivision', async () => {
+        init([{ country: { code: 'CH', name: 'Switzerland', subdivisions: [{ code: 'ZH', name: 'Zurich' }] } }]);
+        await open();
+
+        expect(isHidden($subdivisionField())).toBe(false);
+        expect(optionValues($subdivision)).toEqual(['', 'ZH']);
+        expect($subdivision.val()).toBe('ZH');
+    });
+
+    it('shows the state list for more subdivisions', async () => {
+        init();
+        await open();
+        chooseCountry('US');
+
+        expect(isHidden($subdivisionField())).toBe(false);
+        expect(optionValues($subdivision)).toEqual(['', 'CA', 'NY']);
+        expect($subdivision.val()).toBe('');
+        expect($divider().text()).toBe('or enter a postcode');
+    });
+
+    it('shows the postcode field when the country requires postal codes', async () => {
+        init();
+        await open();
+        chooseCountry('GB');
+
+        expect(utils.api.country.getByName)
+            .toHaveBeenCalledWith('United Kingdom', { baseUrl: context.secureBaseUrl }, expect.any(Function));
+        expect(isHidden($postalCodeField())).toBe(false);
+        expect(isHidden($hr())).toBe(false);
+        expect(isHidden($divider())).toBe(false);
+    });
+
+    it('hides the postcode field when the country does not require postal codes', async () => {
+        init();
+        await open();
+        spyOn(selector.modal, 'close');
+        chooseCountry('GB');
+        $postalCode.val('SW1A 1AA');
+        await submit();
+        mockGetByName({ requiresPostalCodes: false });
+        await open();
+
+        expect(isHidden($postalCodeField())).toBe(true);
+        expect(isHidden($hr())).toBe(true);
+        expect(isHidden($divider())).toBe(true);
+        expect($postalCode.val()).toBe('');
+    });
+
+    it('shows the postcode field when requiresPostalCodes is undefined', async () => {
+        mockGetByName({});
+        init();
+        await open();
+        chooseCountry('GB');
+
+        expect(isHidden($postalCodeField())).toBe(false);
+    });
+
+    it('shows state_error when the country request fails', async () => {
+        jest.spyOn(utils.api.country, 'getByName')
+            .mockImplementation((name, options, callback) => callback(new Error('missing'), null));
+        const alertOpen = jest.spyOn(alertModal(), 'open');
+        init();
+        await open();
+        chooseCountry('GB');
+
+        expect(alertOpen).toHaveBeenCalledTimes(1);
+        expect(alertModal().$content.text()).toBe(context.state_error);
     });
 
     it('clears the state, the postcode and the error when the country changes', async () => {

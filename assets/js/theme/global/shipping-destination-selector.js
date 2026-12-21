@@ -1,3 +1,4 @@
+import utils from '@bigcommerce/stencil-utils';
 import modalFactory, { ModalEvents, showAlertModal } from './modal';
 import mobileMenuToggleFactory from './mobile-menu-toggle';
 
@@ -61,10 +62,12 @@ export class ShippingDestinationSelector {
         this.$form = $('[data-shipping-destination-form]', this.$modal);
         this.$countryCode = $('select[name="countryCode"]', this.$form);
         this.$subdivisionCode = $('select[name="subdivisionCode"]', this.$form);
+        this.$subdivisionField = this.$subdivisionCode.closest('.form-field');
         this.$postalCode = $('input[name="postalCode"]', this.$form);
         this.$postalCodeField = this.$postalCode.closest('.form-field');
         this.$apply = $('button[type="submit"]', this.$form);
         this.$divider = $('[data-shipping-destination-divider]', this.$form);
+        this.$hr = this.$divider.prev('hr');
         this.$labels = $('[data-shipping-destination-label]');
         this.$menu = $('#menu');
 
@@ -132,40 +135,83 @@ export class ShippingDestinationSelector {
     renderSubdivisions(country) {
         const {
             shippingDestinationSubdivisionPlaceholder,
-            shippingDestinationSubdivisionNotAvailable,
             shippingDestinationPostalCodeDivider,
             shippingDestinationPostalCodeDividerNoSubdivisions,
         } = this.context;
-        const hasSubdivisions = Boolean(country) && country.subdivisions.length > 0;
+        const subdivisions = country ? country.subdivisions : [];
 
         this.$subdivisionCode.empty();
+        this.$subdivisionCode.append(new Option(shippingDestinationSubdivisionPlaceholder, ''));
+        subdivisions.forEach(subdivision => {
+            this.$subdivisionCode.append(new Option(subdivision.name, subdivision.code));
+        });
 
-        if (country && !hasSubdivisions) {
-            this.$subdivisionCode.append(new Option(shippingDestinationSubdivisionNotAvailable, ''));
-            this.$divider.text(shippingDestinationPostalCodeDividerNoSubdivisions);
-        } else {
-            this.$subdivisionCode.append(new Option(shippingDestinationSubdivisionPlaceholder, ''));
+        if (subdivisions.length === 1) {
+            this.$subdivisionCode.val(subdivisions[0].code);
+        }
+
+        if (subdivisions.length > 0) {
+            this.$subdivisionField.show();
             this.$divider.text(shippingDestinationPostalCodeDivider);
+        } else {
+            this.$subdivisionField.hide();
+            this.$divider.text(shippingDestinationPostalCodeDividerNoSubdivisions);
         }
 
-        if (hasSubdivisions) {
-            country.subdivisions.forEach(subdivision => {
-                this.$subdivisionCode.append(new Option(subdivision.name, subdivision.code));
-            });
-        }
-
-        this.$subdivisionCode.prop('disabled', !hasSubdivisions);
+        this.$subdivisionCode.prop('disabled', subdivisions.length === 0);
         this.$postalCode.prop('disabled', !country);
         this.$apply.prop('disabled', !country);
+
+        if (country) {
+            this.renderPostalCode(country);
+        } else {
+            this.hidePostalCode();
+        }
+    }
+
+    renderPostalCode(country) {
+        utils.api.country.getByName(country.name, { baseUrl: this.context.secureBaseUrl }, (err, response) => {
+            if (err) {
+                showAlertModal(this.context.state_error);
+                return;
+            }
+
+            const requiresZip = response.data.requiresPostalCodes !== undefined
+                ? response.data.requiresPostalCodes
+                : true;
+
+            if (requiresZip) {
+                this.$hr.show();
+                this.$divider.show();
+                this.$postalCodeField.show();
+            } else {
+                this.hidePostalCode();
+                this.$postalCode.val('');
+            }
+        });
+    }
+
+    hidePostalCode() {
+        this.$hr.hide();
+        this.$divider.hide();
+        this.$postalCodeField.hide();
     }
 
     fillForm(shippingDestination) {
+        const { selectableShippingDestinations } = this;
         const { countryCode = '', subdivisionCode = '', postalCode = '' } = shippingDestination || {};
+        const onlyCountryCode = selectableShippingDestinations.length === 1
+            ? selectableShippingDestinations[0].country.code
+            : '';
 
-        this.$countryCode.val(countryCode);
-        this.renderSubdivisions(this.findCountry(countryCode));
-        this.$subdivisionCode.val(subdivisionCode);
+        this.$countryCode.val(shippingDestination ? countryCode : onlyCountryCode);
         this.$postalCode.val(postalCode);
+        this.renderSubdivisions(this.findCountry(this.$countryCode.val()));
+
+        if (shippingDestination) {
+            this.$subdivisionCode.val(subdivisionCode);
+        }
+
         this.clearFieldError(this.$countryCode);
         this.clearFieldError(this.$postalCode);
     }

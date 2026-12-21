@@ -167,5 +167,7 @@ export class ShippingDestinationSelector {
 }
 
 export default function shippingDestinationSelector(context, selectableShippingDestinations = []) {
+    if (!$(`#${MODAL_ID}`).length) return;
+
     return new ShippingDestinationSelector(context, selectableShippingDestinations);
 }

@@ -73,9 +73,11 @@
                 </div>
             </li>
         {{/if}}
-        <li class="navPages-item">
-            {{> components/common/shipping-destination-selector-mobile}}
-        </li>
+        {{#if shipping_destination_selector.has_selectable_shipping_destinations}}
+            <li class="navPages-item">
+                {{> components/common/shipping-destination-selector-mobile}}
+            </li>
+        {{/if}}
         {{#if theme_settings.show_channels}}
             <li class="navPages-item">
                 {{> components/common/channel-selector-mobile}}

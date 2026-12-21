@@ -122,6 +122,12 @@ describe('ShippingDestinationSelector', () => {
         window.Foundation.libs.reveal.locked = false;
     });
 
+    it('does not start without the modal in the page', () => {
+        $('#modal-shipping-destination').remove();
+
+        expect(shippingDestinationSelector(context)).toBeUndefined();
+    });
+
     it('shows "Choose shipping destination" in the header and the mobile menu before Apply', () => {
         init();
 

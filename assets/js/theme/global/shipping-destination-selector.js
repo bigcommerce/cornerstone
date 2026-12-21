@@ -73,6 +73,7 @@ export class ShippingDestinationSelector {
         this.$menu = $('#menu');
 
         this.onCountryChange = this.onCountryChange.bind(this);
+        this.onSubdivisionChange = this.onSubdivisionChange.bind(this);
         this.onPostalCodeInput = this.onPostalCodeInput.bind(this);
         this.onModalOpen = this.onModalOpen.bind(this);
         this.onModalOpened = this.onModalOpened.bind(this);
@@ -84,6 +85,7 @@ export class ShippingDestinationSelector {
 
     bindEvents() {
         this.$countryCode.on('change', this.onCountryChange);
+        this.$subdivisionCode.on('change', this.onSubdivisionChange);
         this.$postalCode.on('input', this.onPostalCodeInput);
         this.$modal.on(ModalEvents.open, this.onModalOpen);
         this.$modal.on(ModalEvents.opened, this.onModalOpened);
@@ -133,7 +135,7 @@ export class ShippingDestinationSelector {
         });
     }
 
-    renderSubdivisions(country) {
+    renderSubdivisions(country, subdivisionCode) {
         const {
             shippingDestinationSubdivisionPlaceholder,
             shippingDestinationPostalCodeDivider,
@@ -147,7 +149,9 @@ export class ShippingDestinationSelector {
             this.$subdivisionCode.append(new Option(subdivision.name, subdivision.code));
         });
 
-        if (subdivisions.length === 1) {
+        if (subdivisionCode !== undefined) {
+            this.$subdivisionCode.val(subdivisionCode);
+        } else if (subdivisions.length === 1) {
             this.$subdivisionCode.val(subdivisions[0].code);
         }
 
@@ -163,12 +167,7 @@ export class ShippingDestinationSelector {
         this.$subdivisionCode.prop('disabled', subdivisions.length === 0);
         this.$postalCode.prop('disabled', !country);
         this.$apply.prop('disabled', !country);
-
-        if (country) {
-            this.renderPostalCode(country);
-        } else {
-            this.hidePostalCode();
-        }
+        this.onSubdivisionChange();
     }
 
     renderPostalCode(country) {
@@ -217,11 +216,10 @@ export class ShippingDestinationSelector {
 
         this.$countryCode.val(shippingDestination ? countryCode : onlyCountryCode);
         this.$postalCode.val(postalCode);
-        this.renderSubdivisions(this.findCountry(this.$countryCode.val()));
-
-        if (shippingDestination) {
-            this.$subdivisionCode.val(subdivisionCode);
-        }
+        this.renderSubdivisions(
+            this.findCountry(this.$countryCode.val()),
+            shippingDestination ? subdivisionCode : undefined,
+        );
 
         this.clearFieldError(this.$countryCode);
         this.clearFieldError(this.$postalCode);
@@ -265,6 +263,17 @@ export class ShippingDestinationSelector {
         this.$postalCode.val('');
         this.clearFieldError(this.$countryCode);
         this.clearFieldError(this.$postalCode);
+    }
+
+    onSubdivisionChange() {
+        const country = this.findCountry(this.$countryCode.val());
+
+        if (country && (country.subdivisions.length === 0 || this.$subdivisionCode.val())) {
+            this.renderPostalCode(country);
+        } else {
+            this.hidePostalCode();
+            this.$postalCode.val('');
+        }
     }
 
     onPostalCodeInput() {

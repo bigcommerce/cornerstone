@@ -418,6 +418,105 @@ describe('ShippingDestinationSelector', () => {
         expect($divider().text()).toBe('or enter a postcode');
     });
 
+    describe('the postcode block for a country with subdivisions', () => {
+        const chooseState = code => $subdivision.val(code).trigger('change');
+        const expectPostalCodeHidden = () => {
+            expect(isHidden($hr())).toBe(true);
+            expect(isHidden($divider())).toBe(true);
+            expect(isHidden($postalCodeField())).toBe(true);
+        };
+        const expectPostalCodeShown = () => {
+            expect(isHidden($hr())).toBe(false);
+            expect(isHidden($divider())).toBe(false);
+            expect(isHidden($postalCodeField())).toBe(false);
+        };
+
+        it('is hidden until a state is selected', async () => {
+            init();
+            await open();
+            chooseCountry('US');
+
+            expectPostalCodeHidden();
+            expect(utils.api.country.getByName).not.toHaveBeenCalled();
+        });
+
+        it('is shown when a state is selected and the country requires postal codes', async () => {
+            init();
+            await open();
+            chooseCountry('US');
+            chooseState('CA');
+
+            expect(utils.api.country.getByName)
+                .toHaveBeenCalledWith('United States', { baseUrl: context.secureBaseUrl }, expect.any(Function));
+            expectPostalCodeShown();
+            expect($divider().text()).toBe('or enter a postcode');
+        });
+
+        it('stays hidden when a state is selected and the country does not require postal codes', async () => {
+            mockGetByName({ requiresPostalCodes: false });
+            init();
+            await open();
+            chooseCountry('US');
+            chooseState('CA');
+
+            expect(utils.api.country.getByName).toHaveBeenCalledTimes(1);
+            expectPostalCodeHidden();
+        });
+
+        it('is hidden and empty when the state is cleared', async () => {
+            init();
+            await open();
+            chooseCountry('US');
+            chooseState('CA');
+            $postalCode.val('90210');
+            chooseState('');
+
+            expectPostalCodeHidden();
+            expect($postalCode.val()).toBe('');
+        });
+
+        it('is shown for the preselected only subdivision', async () => {
+            init([{ country: { code: 'CH', name: 'Switzerland', subdivisions: [{ code: 'ZH', name: 'Zurich' }] } }]);
+            await open();
+
+            expect($subdivision.val()).toBe('ZH');
+            expect(utils.api.country.getByName).toHaveBeenCalledTimes(1);
+            expectPostalCodeShown();
+        });
+
+        it('is shown with the applied postcode when the modal opens with an applied state', async () => {
+            init();
+            await open();
+            spyOn(selector.modal, 'close');
+            chooseCountry('US');
+            chooseState('CA');
+            $postalCode.val('10001');
+            await submit();
+            chooseCountry('GB');
+            await open();
+
+            expect($subdivision.val()).toBe('CA');
+            expect($postalCode.val()).toBe('10001');
+            expectPostalCodeShown();
+        });
+
+        it('is hidden when the modal opens with an applied empty state', async () => {
+            init([
+                { country: { code: 'CH', name: 'Switzerland', subdivisions: [{ code: 'ZH', name: 'Zurich' }] } },
+                selectableShippingDestinations[1],
+            ]);
+            await open();
+            spyOn(selector.modal, 'close');
+            chooseCountry('CH');
+            chooseState('');
+            await submit();
+            await open();
+
+            expect($subdivision.val()).toBe('');
+            expectPostalCodeHidden();
+        });
+    });
+
     it('shows the postcode field when the country requires postal codes', async () => {
         init();
         await open();

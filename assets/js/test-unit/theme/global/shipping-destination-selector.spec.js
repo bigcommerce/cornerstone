@@ -1,12 +1,13 @@
 import $ from 'jquery';
 import '../../../theme/global/jquery-migrate';
 import shippingDestinationSelector from '../../../theme/global/shipping-destination-selector';
-import modalFactory, { ModalEvents } from '../../../theme/global/modal';
+import modalFactory, { ModalEvents, alertModal } from '../../../theme/global/modal';
 import mobileMenuToggleFactory from '../../../theme/global/mobile-menu-toggle';
 import foundation from '../../../theme/global/foundation';
 import menuFactory from '../../../theme/global/menu';
 
 const context = {
+    gqlToken: 'gql-token',
     shippingDestinationSubdivisionPlaceholder: 'Select a state / region',
     shippingDestinationSubdivisionNotAvailable: 'Not available',
     shippingDestinationPostalCodeDivider: 'or enter a postcode',
@@ -84,8 +85,20 @@ const html = `
                 </form>
             </div>
         </div>
+        <div id="alert-modal" class="modal modal--alert" data-reveal>
+            <div class="modal-content"></div>
+            <div class="loadingOverlay"></div>
+        </div>
     </div>
 `;
+
+const flushPromises = () => new Promise(resolve => { setTimeout(resolve); });
+
+const listBody = list => ({ data: { site: { settings: { selectableShippingDestinations: list } } } });
+
+function mockFetch(body) {
+    global.fetch = jest.fn(() => Promise.resolve({ json: () => Promise.resolve(body) }));
+}
 
 describe('ShippingDestinationSelector', () => {
     let $root;
@@ -104,11 +117,17 @@ describe('ShippingDestinationSelector', () => {
     const optionalText = () => $('.alertBox--info .alertBox-message').text().trim();
 
     function init(list = selectableShippingDestinations) {
-        selector = shippingDestinationSelector(context, list);
+        mockFetch(listBody(list));
+        selector = shippingDestinationSelector(context);
         $country = $('select[name="countryCode"]');
         $subdivision = $('select[name="subdivisionCode"]');
         $postalCode = $('input[name="postalCode"]');
         $apply = $('[data-shipping-destination-form] button[type="submit"]');
+    }
+
+    async function open() {
+        $('#modal-shipping-destination').trigger(ModalEvents.open);
+        await flushPromises();
     }
 
     beforeEach(() => {
@@ -120,6 +139,7 @@ describe('ShippingDestinationSelector', () => {
         $('#modal-shipping-destination, .modal-background').remove();
         $('body').removeClass();
         window.Foundation.libs.reveal.locked = false;
+        delete global.fetch;
     });
 
     it('does not start without the modal in the page', () => {
@@ -147,8 +167,9 @@ describe('ShippingDestinationSelector', () => {
         expect($('body').hasClass('has-activeModal')).toBe(false);
     });
 
-    it('with an empty list shows only the country placeholder and keeps Apply disabled', () => {
+    it('with an empty list shows only the country placeholder and keeps Apply disabled', async () => {
         init([]);
+        await open();
 
         expect(optionTexts($country)).toEqual(['Select a country']);
         expect($apply.prop('disabled')).toBe(true);
@@ -156,8 +177,9 @@ describe('ShippingDestinationSelector', () => {
         expect($postalCode.prop('disabled')).toBe(true);
     });
 
-    it('renders countries sorted by name with code values', () => {
+    it('renders countries sorted by name with code values', async () => {
         init();
+        await open();
 
         expect(optionValues($country)).toEqual(['', 'AT', 'GB', 'US']);
 
@@ -167,8 +189,98 @@ describe('ShippingDestinationSelector', () => {
         expect($austria.find('b').length).toBe(0);
     });
 
-    it('fills the state select from subdivisions of the selected country', () => {
+    it('requests the list with the token on the first open', async () => {
         init();
+        await open();
+
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+
+        const [url, config] = global.fetch.mock.calls[0];
+
+        expect(url).toBe('/graphql');
+        expect(config.method).toBe('POST');
+        expect(config.credentials).toBe('same-origin');
+        expect(config.headers.Authorization).toBe('Bearer gql-token');
+        expect(JSON.parse(config.body).query).toContain('selectableShippingDestinations');
+    });
+
+    it('does not request the list again on a later open', async () => {
+        init();
+        await open();
+        await open();
+
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        expect(optionValues($country)).toEqual(['', 'AT', 'GB', 'US']);
+    });
+
+    it('shows the loading overlay until the list fills', async () => {
+        init();
+        $('#modal-shipping-destination').trigger(ModalEvents.open);
+
+        expect(selector.modal.pending).toBe(true);
+
+        await flushPromises();
+
+        expect(selector.modal.pending).toBe(false);
+    });
+
+    it('triggers loaded and focuses the country select after the fill', async () => {
+        init();
+        const onLoaded = jest.fn();
+        $('#modal-shipping-destination').addClass('open').on(ModalEvents.loaded, onLoaded);
+        await open();
+
+        expect(onLoaded).toHaveBeenCalledTimes(1);
+        expect(document.activeElement).toBe($country[0]);
+    });
+
+    describe('when the list request gives no list', () => {
+        let modalClose;
+        let alertOpen;
+
+        beforeEach(() => {
+            init();
+            modalClose = jest.spyOn(selector.modal, 'close');
+            alertOpen = jest.spyOn(alertModal(), 'open');
+        });
+
+        async function expectNothingVisibleAndRequestAgain() {
+            await open();
+
+            expect(alertOpen).not.toHaveBeenCalled();
+            expect(modalClose).not.toHaveBeenCalled();
+            expect(selector.modal.pending).toBe(false);
+            expect(optionValues($country)).toEqual(['']);
+
+            mockFetch(listBody(selectableShippingDestinations));
+            await open();
+
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(optionValues($country)).toEqual(['', 'AT', 'GB', 'US']);
+        }
+
+        it('does nothing visible when the list request fails and requests again on the next open', async () => {
+            global.fetch = jest.fn(() => Promise.reject(new Error('network')));
+
+            await expectNothingVisibleAndRequestAgain();
+        });
+
+        it('does nothing visible when the settings are null and requests again on the next open', async () => {
+            mockFetch({ data: { site: { settings: null } } });
+
+            await expectNothingVisibleAndRequestAgain();
+        });
+
+        it('does nothing visible when the list is empty and requests again on the next open', async () => {
+            mockFetch(listBody([]));
+
+            await expectNothingVisibleAndRequestAgain();
+        });
+    });
+
+    it('fills the state select from subdivisions of the selected country', async () => {
+        init();
+        await open();
         chooseCountry('US');
 
         expect(optionTexts($subdivision)).toEqual(['Select a state / region', 'California', 'New York']);
@@ -179,8 +291,9 @@ describe('ShippingDestinationSelector', () => {
         expect($('[data-shipping-destination-divider]').text()).toBe('or enter a postcode');
     });
 
-    it('shows "Not available" for a country with no subdivisions', () => {
+    it('shows "Not available" for a country with no subdivisions', async () => {
         init();
+        await open();
         chooseCountry('GB');
 
         expect(optionTexts($subdivision)).toEqual(['Not available']);
@@ -189,8 +302,9 @@ describe('ShippingDestinationSelector', () => {
         expect($('[data-shipping-destination-divider]').text()).toBe('enter a postcode');
     });
 
-    it('clears the state, the postcode and the error when the country changes', () => {
+    it('clears the state, the postcode and the error when the country changes', async () => {
         init();
+        await open();
         chooseCountry('US');
         $subdivision.val('CA');
         $postalCode.val('SW1A');
@@ -203,16 +317,18 @@ describe('ShippingDestinationSelector', () => {
         expect($('.form-inlineMessage').length).toBe(0);
     });
 
-    it('keeps Apply disabled without a country', () => {
+    it('keeps Apply disabled without a country', async () => {
         init();
+        await open();
         chooseCountry('US');
         chooseCountry('');
 
         expect($apply.prop('disabled')).toBe(true);
     });
 
-    it('does nothing on submit without a country', () => {
+    it('does nothing on submit without a country', async () => {
         init();
+        await open();
         const modal = modalFactory('#modal-shipping-destination')[0];
         spyOn(modal, 'close');
         submit();
@@ -221,8 +337,9 @@ describe('ShippingDestinationSelector', () => {
         expect(modal.close).not.toHaveBeenCalled();
     });
 
-    it('applies the country only and closes the modal', () => {
+    it('applies the country only and closes the modal', async () => {
         init();
+        await open();
         const modal = modalFactory('#modal-shipping-destination')[0];
         spyOn(modal, 'close');
         chooseCountry('GB');
@@ -233,8 +350,9 @@ describe('ShippingDestinationSelector', () => {
         expect(modal.close).toHaveBeenCalledTimes(1);
     });
 
-    it('shows a country name with HTML characters as text in the labels', () => {
+    it('shows a country name with HTML characters as text in the labels', async () => {
         init();
+        await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         chooseCountry('AT');
         submit();
@@ -243,8 +361,9 @@ describe('ShippingDestinationSelector', () => {
         expect($labels().find('b').length).toBe(0);
     });
 
-    it('applies the subdivision and the trimmed postcode', () => {
+    it('applies the subdivision and the trimmed postcode', async () => {
         init();
+        await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         chooseCountry('US');
         $subdivision.val('CA');
@@ -255,8 +374,9 @@ describe('ShippingDestinationSelector', () => {
         expect(selector.shippingDestination).toEqual({ countryCode: 'US', subdivisionCode: 'CA', postalCode: '10001' });
     });
 
-    it('a postcode with spaces only applies an empty postcode', () => {
+    it('a postcode with spaces only applies an empty postcode', async () => {
         init();
+        await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         chooseCountry('GB');
         $postalCode.val('   ');
@@ -266,8 +386,9 @@ describe('ShippingDestinationSelector', () => {
         expect(labelTexts()).toEqual(['United Kingdom', 'United Kingdom']);
     });
 
-    it('does not write to storage or cookies on Apply', () => {
+    it('does not write to storage or cookies on Apply', async () => {
         init();
+        await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         spyOn(Storage.prototype, 'setItem');
         const cookie = document.cookie;
@@ -278,8 +399,9 @@ describe('ShippingDestinationSelector', () => {
         expect(document.cookie).toBe(cookie);
     });
 
-    it('refills the form with the applied choice when the modal opens again', () => {
+    it('refills the form with the applied choice when the modal opens again', async () => {
         init();
+        await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         chooseCountry('US');
         $subdivision.val('CA');
@@ -293,8 +415,9 @@ describe('ShippingDestinationSelector', () => {
         expect($postalCode.val()).toBe('10001');
     });
 
-    it('resets the form when the modal opens with no applied choice', () => {
+    it('resets the form when the modal opens with no applied choice', async () => {
         init();
+        await open();
         chooseCountry('US');
         $('#modal-shipping-destination').trigger(ModalEvents.open);
 
@@ -310,8 +433,9 @@ describe('ShippingDestinationSelector', () => {
         expect(document.activeElement).toBe($country[0]);
     });
 
-    it('shows the postcode error once and clears it on input', () => {
+    it('shows the postcode error once and clears it on input', async () => {
         init();
+        await open();
         chooseCountry('GB');
         selector.showPostalCodeError();
         selector.showPostalCodeError();
@@ -329,8 +453,9 @@ describe('ShippingDestinationSelector', () => {
         expect($field.find('.form-inlineMessage').length).toBe(0);
     });
 
-    it('keeps the optional text visible', () => {
+    it('keeps the optional text visible', async () => {
         init();
+        await open();
 
         expect(optionalText()).toBe('State or region and postcode are optional.');
 

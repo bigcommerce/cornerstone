@@ -5,11 +5,32 @@ const MODAL_ID = 'modal-shipping-destination';
 const errorFieldClass = 'form-field--error';
 const inlineMessageClass = 'form-inlineMessage';
 
+const selectableShippingDestinationsQuery = `
+    query SelectableShippingDestinations {
+        site {
+            settings {
+                selectableShippingDestinations {
+                    country { code name subdivisions { code name } }
+                }
+            }
+        }
+    }
+`;
+
+function getSelectableShippingDestinations(token) {
+    return fetch('/graphql', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ query: selectableShippingDestinationsQuery }),
+    });
+}
+
 export class ShippingDestinationSelector {
-    constructor(context, selectableShippingDestinations = []) {
+    constructor(context) {
         this.context = context;
-        this.selectableShippingDestinations = [...selectableShippingDestinations]
-            .sort((a, b) => a.country.name.localeCompare(b.country.name));
+        this.selectableShippingDestinations = [];
+        this.shouldRequestSelectableShippingDestinations = true;
         this.shippingDestination = null;
 
         this.$modal = $(`#${MODAL_ID}`);
@@ -31,7 +52,6 @@ export class ShippingDestinationSelector {
         this.onMobileTriggerClick = this.onMobileTriggerClick.bind(this);
         this.onSubmit = this.onSubmit.bind(this);
 
-        this.renderCountries();
         this.bindEvents();
     }
 
@@ -51,7 +71,36 @@ export class ShippingDestinationSelector {
         return destination ? destination.country : null;
     }
 
+    setSelectableShippingDestinations(selectableShippingDestinations) {
+        this.selectableShippingDestinations = [...selectableShippingDestinations]
+            .sort((a, b) => a.country.name.localeCompare(b.country.name));
+        this.renderCountries();
+        this.fillForm(this.shippingDestination);
+    }
+
+    requestSelectableShippingDestinations() {
+        this.modal.pending = true;
+
+        getSelectableShippingDestinations(this.context.gqlToken)
+            .then(response => response.json())
+            .catch(() => null)
+            .then(result => {
+                const selectableShippingDestinations = result?.data?.site?.settings?.selectableShippingDestinations;
+
+                if (selectableShippingDestinations?.length) {
+                    this.setSelectableShippingDestinations(selectableShippingDestinations);
+                    this.shouldRequestSelectableShippingDestinations = false;
+                }
+
+                this.modal.pending = false;
+                this.$modal.trigger(ModalEvents.loaded);
+
+                if (this.$modal.hasClass('open')) this.$countryCode.trigger('focus');
+            });
+    }
+
     renderCountries() {
+        this.$countryCode.find('option').slice(1).remove();
         this.selectableShippingDestinations.forEach(({ country }) => {
             this.$countryCode.append(new Option(country.name, country.code));
         });
@@ -133,6 +182,10 @@ export class ShippingDestinationSelector {
 
     onModalOpen() {
         this.fillForm(this.shippingDestination);
+
+        if (this.shouldRequestSelectableShippingDestinations) {
+            this.requestSelectableShippingDestinations();
+        }
     }
 
     onModalOpened() {
@@ -166,8 +219,8 @@ export class ShippingDestinationSelector {
     }
 }
 
-export default function shippingDestinationSelector(context, selectableShippingDestinations = []) {
+export default function shippingDestinationSelector(context) {
     if (!$(`#${MODAL_ID}`).length) return;
 
-    return new ShippingDestinationSelector(context, selectableShippingDestinations);
+    return new ShippingDestinationSelector(context);
 }

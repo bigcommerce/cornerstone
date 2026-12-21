@@ -1,4 +1,4 @@
-import modalFactory, { ModalEvents } from './modal';
+import modalFactory, { ModalEvents, showAlertModal } from './modal';
 import mobileMenuToggleFactory from './mobile-menu-toggle';
 
 const MODAL_ID = 'modal-shipping-destination';
@@ -23,6 +23,29 @@ function getSelectableShippingDestinations(token) {
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ query: selectableShippingDestinationsQuery }),
+    });
+}
+
+const shippingDestinationQuery = `
+    query ShippingDestination($shippingDestination: ShopperShippingDestinationInput!)
+    @shopperPreferences(shippingDestination: $shippingDestination) {
+        shopperPreferences {
+            shippingDestination {
+                resolved { countryCode subdivisionCode postalCode }
+            }
+        }
+    }
+`;
+
+function getShippingDestination(shippingDestination, token) {
+    return fetch('/graphql', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+            query: shippingDestinationQuery,
+            variables: { shippingDestination },
+        }),
     });
 }
 
@@ -143,7 +166,8 @@ export class ShippingDestinationSelector {
         this.renderSubdivisions(this.findCountry(countryCode));
         this.$subdivisionCode.val(subdivisionCode);
         this.$postalCode.val(postalCode);
-        this.clearPostalCodeError();
+        this.clearFieldError(this.$countryCode);
+        this.clearFieldError(this.$postalCode);
     }
 
     getLabel(country, subdivisionCode) {
@@ -152,32 +176,42 @@ export class ShippingDestinationSelector {
         return subdivision ? `${subdivision.name}, ${country.name}` : country.name;
     }
 
-    showPostalCodeError() {
-        this.$postalCodeField.addClass(errorFieldClass);
+    showFieldError($input) {
+        const $field = $input.closest('.form-field');
 
-        if (this.$postalCodeField.find(`.${inlineMessageClass}`).length === 0) {
+        $field.addClass(errorFieldClass);
+
+        if ($field.find(`.${inlineMessageClass}`).length === 0) {
             $('<span>')
                 .addClass(inlineMessageClass)
                 .text(this.context.shippingDestinationPostalCodeError)
-                .insertAfter(this.$postalCode);
+                .insertAfter($input);
+
+            const msgSpanId = `${$input.attr('name')}-msg`;
+
+            $input.siblings('span').attr('id', msgSpanId);
+            $input.attr('aria-describedby', msgSpanId);
         }
 
-        this.$postalCode.trigger('focus');
+        $input.trigger('focus');
     }
 
-    clearPostalCodeError() {
-        this.$postalCodeField.removeClass(errorFieldClass);
-        this.$postalCodeField.find(`.${inlineMessageClass}`).remove();
+    clearFieldError($input) {
+        const $field = $input.closest('.form-field');
+
+        $field.removeClass(errorFieldClass);
+        $field.find(`.${inlineMessageClass}`).remove();
     }
 
     onCountryChange() {
         this.renderSubdivisions(this.findCountry(this.$countryCode.val()));
         this.$postalCode.val('');
-        this.clearPostalCodeError();
+        this.clearFieldError(this.$countryCode);
+        this.clearFieldError(this.$postalCode);
     }
 
     onPostalCodeInput() {
-        this.clearPostalCodeError();
+        this.clearFieldError(this.$postalCode);
     }
 
     onModalOpen() {
@@ -207,15 +241,45 @@ export class ShippingDestinationSelector {
         if (!country) return;
 
         const subdivisionCode = this.$subdivisionCode.val() || '';
-
-        this.shippingDestination = {
+        const shippingDestination = {
             countryCode: country.code,
             subdivisionCode,
             postalCode: this.$postalCode.val().trim(),
         };
 
-        this.$labels.text(this.getLabel(country, subdivisionCode));
-        this.modal.close();
+        this.$apply.prop('disabled', true);
+        this.modal.pending = true;
+
+        getShippingDestination(shippingDestination, this.context.gqlToken)
+            .then(response => response.json())
+            .catch(() => null)
+            .then(result => {
+                this.$apply.prop('disabled', false);
+                this.modal.pending = false;
+
+                if (!result?.data) {
+                    showAlertModal(this.context.genericError, { $preModalFocusedEl: this.modal.$preModalFocusedEl });
+                    return;
+                }
+
+                const { shopperPreferences } = result.data;
+                const resolved = shopperPreferences.shippingDestination && shopperPreferences.shippingDestination.resolved;
+
+                if (!resolved || resolved.countryCode !== shippingDestination.countryCode) {
+                    this.shouldRequestSelectableShippingDestinations = true;
+                    this.showFieldError(this.$countryCode);
+                    return;
+                }
+
+                if (shippingDestination.postalCode !== '' && !resolved.postalCode) {
+                    this.showFieldError(this.$postalCode);
+                    return;
+                }
+
+                this.shippingDestination = shippingDestination;
+                this.$labels.text(this.getLabel(country, subdivisionCode));
+                this.modal.close();
+            });
     }
 }
 

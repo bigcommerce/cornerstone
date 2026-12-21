@@ -8,6 +8,7 @@ import menuFactory from '../../../theme/global/menu';
 
 const context = {
     gqlToken: 'gql-token',
+    genericError: 'An error has happened. Please reload the page.',
     shippingDestinationSubdivisionPlaceholder: 'Select a state / region',
     shippingDestinationSubdivisionNotAvailable: 'Not available',
     shippingDestinationPostalCodeDivider: 'or enter a postcode',
@@ -96,9 +97,31 @@ const flushPromises = () => new Promise(resolve => { setTimeout(resolve); });
 
 const listBody = list => ({ data: { site: { settings: { selectableShippingDestinations: list } } } });
 
+const resolvedBody = resolved => ({ data: { shopperPreferences: { shippingDestination: { resolved } } } });
+
+const echoResolved = ({ countryCode, subdivisionCode, postalCode }) => resolvedBody({
+    countryCode,
+    subdivisionCode: subdivisionCode || null,
+    postalCode: postalCode || null,
+});
+
 function mockFetch(body) {
     global.fetch = jest.fn(() => Promise.resolve({ json: () => Promise.resolve(body) }));
 }
+
+function mockGraphql({ list = selectableShippingDestinations, apply = echoResolved } = {}) {
+    global.fetch = jest.fn((url, config) => {
+        const { query, variables } = JSON.parse(config.body);
+        const body = query.includes('selectableShippingDestinations')
+            ? listBody(list)
+            : apply(variables.shippingDestination);
+
+        return Promise.resolve({ json: () => Promise.resolve(body) });
+    });
+}
+
+const fetchQueries = () => global.fetch.mock.calls.map(([, config]) => JSON.parse(config.body).query);
+const listRequestCount = () => fetchQueries().filter(query => query.includes('selectableShippingDestinations')).length;
 
 describe('ShippingDestinationSelector', () => {
     let $root;
@@ -113,11 +136,14 @@ describe('ShippingDestinationSelector', () => {
     const optionTexts = $select => $select.find('option').map((i, el) => $(el).text()).toArray();
     const optionValues = $select => $select.find('option').map((i, el) => $(el).val()).toArray();
     const chooseCountry = code => $country.val(code).trigger('change');
-    const submit = () => $('[data-shipping-destination-form]').trigger('submit');
+    const submit = async () => {
+        $('[data-shipping-destination-form]').trigger('submit');
+        await flushPromises();
+    };
     const optionalText = () => $('.alertBox--info .alertBox-message').text().trim();
 
     function init(list = selectableShippingDestinations) {
-        mockFetch(listBody(list));
+        mockGraphql({ list });
         selector = shippingDestinationSelector(context);
         $country = $('select[name="countryCode"]');
         $subdivision = $('select[name="subdivisionCode"]');
@@ -308,7 +334,7 @@ describe('ShippingDestinationSelector', () => {
         chooseCountry('US');
         $subdivision.val('CA');
         $postalCode.val('SW1A');
-        selector.showPostalCodeError();
+        selector.showFieldError($postalCode);
         chooseCountry('GB');
 
         expect($subdivision.val()).toBe('');
@@ -331,7 +357,7 @@ describe('ShippingDestinationSelector', () => {
         await open();
         const modal = modalFactory('#modal-shipping-destination')[0];
         spyOn(modal, 'close');
-        submit();
+        await submit();
 
         expect(selector.shippingDestination).toBeNull();
         expect(modal.close).not.toHaveBeenCalled();
@@ -343,7 +369,7 @@ describe('ShippingDestinationSelector', () => {
         const modal = modalFactory('#modal-shipping-destination')[0];
         spyOn(modal, 'close');
         chooseCountry('GB');
-        submit();
+        await submit();
 
         expect(labelTexts()).toEqual(['United Kingdom', 'United Kingdom']);
         expect(selector.shippingDestination).toEqual({ countryCode: 'GB', subdivisionCode: '', postalCode: '' });
@@ -355,7 +381,7 @@ describe('ShippingDestinationSelector', () => {
         await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         chooseCountry('AT');
-        submit();
+        await submit();
 
         expect(labelTexts()).toEqual(['Austria <b>', 'Austria <b>']);
         expect($labels().find('b').length).toBe(0);
@@ -368,22 +394,184 @@ describe('ShippingDestinationSelector', () => {
         chooseCountry('US');
         $subdivision.val('CA');
         $postalCode.val('  10001 ');
-        submit();
+        await submit();
 
         expect(labelTexts()).toEqual(['California, United States', 'California, United States']);
         expect(selector.shippingDestination).toEqual({ countryCode: 'US', subdivisionCode: 'CA', postalCode: '10001' });
     });
 
-    it('a postcode with spaces only applies an empty postcode', async () => {
+    it('applies a postcode of spaces only with no error', async () => {
         init();
         await open();
         spyOn(modalFactory('#modal-shipping-destination')[0], 'close');
         chooseCountry('GB');
         $postalCode.val('   ');
-        submit();
+        await submit();
 
+        expect(JSON.parse(global.fetch.mock.calls[1][1].body).variables.shippingDestination.postalCode).toBe('');
         expect(selector.shippingDestination.postalCode).toBe('');
         expect(labelTexts()).toEqual(['United Kingdom', 'United Kingdom']);
+        expect($('.form-field--error').length).toBe(0);
+    });
+
+    it('sends the choice with the shopperPreferences directive', async () => {
+        init();
+        await open();
+        spyOn(selector.modal, 'close');
+        chooseCountry('US');
+        $subdivision.val('CA');
+        $postalCode.val('90210');
+        await submit();
+
+        const [url, config] = global.fetch.mock.calls[1];
+        const { query, variables } = JSON.parse(config.body);
+
+        expect(url).toBe('/graphql');
+        expect(config.headers.Authorization).toBe('Bearer gql-token');
+        expect(query).toContain('@shopperPreferences(shippingDestination: $shippingDestination)');
+        expect(variables).toEqual({ shippingDestination: { countryCode: 'US', subdivisionCode: 'CA', postalCode: '90210' } });
+    });
+
+    it('applies the choice when the resolved country is equal', async () => {
+        init();
+        await open();
+        spyOn(selector.modal, 'close');
+        chooseCountry('US');
+        $subdivision.val('CA');
+        await submit();
+
+        expect(labelTexts()).toEqual(['California, United States', 'California, United States']);
+        expect(selector.modal.close).toHaveBeenCalledTimes(1);
+    });
+
+    describe('when the resolved country is not the sent country', () => {
+        async function expectCountryErrorAndListRequest(apply) {
+            init();
+            await open();
+            spyOn(selector.modal, 'close');
+            mockGraphql({ apply });
+            chooseCountry('US');
+            await submit();
+
+            const $field = $country.closest('.form-field');
+
+            expect(selector.shippingDestination).toBeNull();
+            expect(labelTexts()).toEqual(['Choose shipping destination', 'Choose shipping destination']);
+            expect(selector.modal.close).not.toHaveBeenCalled();
+            expect($field.hasClass('form-field--error')).toBe(true);
+            expect($field.find('.form-inlineMessage').text()).toBe('We do not ship to this destination.');
+            expect($field.find('.form-inlineMessage').attr('id')).toBe('countryCode-msg');
+            expect($country.attr('aria-describedby')).toBe('countryCode-msg');
+
+            await open();
+
+            expect(listRequestCount()).toBe(1);
+        }
+
+        it('shows the country error and requests the list on the next open when the country differs', async () => {
+            await expectCountryErrorAndListRequest(() => resolvedBody({ countryCode: 'CA', subdivisionCode: null, postalCode: null }));
+        });
+
+        it('shows the country error and requests the list on the next open when resolved is null', async () => {
+            await expectCountryErrorAndListRequest(() => resolvedBody(null));
+        });
+
+        it('shows the country error and requests the list on the next open when shippingDestination is null', async () => {
+            await expectCountryErrorAndListRequest(() => ({ data: { shopperPreferences: { shippingDestination: null } } }));
+        });
+    });
+
+    it('shows the postcode error when the postcode is dropped', async () => {
+        init();
+        await open();
+        spyOn(selector.modal, 'close');
+        mockGraphql({ apply: () => resolvedBody({ countryCode: 'GB', subdivisionCode: null, postalCode: null }) });
+        chooseCountry('GB');
+        $postalCode.val('SW1A 1AA');
+        await submit();
+
+        const $field = $postalCode.closest('.form-field');
+
+        expect(selector.shippingDestination).toBeNull();
+        expect(selector.modal.close).not.toHaveBeenCalled();
+        expect($field.hasClass('form-field--error')).toBe(true);
+        expect($postalCode.attr('aria-describedby')).toBe('postalCode-msg');
+        expect($country.closest('.form-field').hasClass('form-field--error')).toBe(false);
+
+        await open();
+
+        expect(listRequestCount()).toBe(0);
+    });
+
+    it('refills the list once after a mismatch and keeps the applied choice', async () => {
+        init();
+        await open();
+        spyOn(selector.modal, 'close');
+        chooseCountry('US');
+        $subdivision.val('CA');
+        await submit();
+        await open();
+        mockGraphql({ apply: () => resolvedBody({ countryCode: 'US', subdivisionCode: null, postalCode: null }) });
+        chooseCountry('GB');
+        await submit();
+        await open();
+
+        expect(listRequestCount()).toBe(1);
+        expect(optionValues($country)).toEqual(['', 'AT', 'GB', 'US']);
+        expect($country.val()).toBe('US');
+        expect($subdivision.val()).toBe('CA');
+    });
+
+    describe('when the Apply request fails', () => {
+        let alertOpen;
+
+        beforeEach(async () => {
+            init();
+            await open();
+            spyOn(selector.modal, 'close');
+            alertOpen = jest.spyOn(alertModal(), 'open');
+            chooseCountry('GB');
+        });
+
+        function expectGenericError() {
+            expect(alertOpen).toHaveBeenCalledTimes(1);
+            expect(alertModal().$content.text()).toBe(context.genericError);
+            expect(labelTexts()).toEqual(['Choose shipping destination', 'Choose shipping destination']);
+            expect(selector.shippingDestination).toBeNull();
+            expect(selector.modal.close).not.toHaveBeenCalled();
+            expect($apply.prop('disabled')).toBe(false);
+            expect(selector.modal.pending).toBe(false);
+        }
+
+        it('shows genericError when the request fails', async () => {
+            global.fetch = jest.fn(() => Promise.reject(new Error('network')));
+            await submit();
+
+            expectGenericError();
+        });
+
+        it('shows genericError when the response has no data', async () => {
+            mockGraphql({ apply: () => ({ errors: [{ message: 'Unauthorized' }] }) });
+            await submit();
+
+            expectGenericError();
+        });
+    });
+
+    it('disables Apply during the request', async () => {
+        init();
+        await open();
+        spyOn(selector.modal, 'close');
+        chooseCountry('GB');
+        $('[data-shipping-destination-form]').trigger('submit');
+
+        expect($apply.prop('disabled')).toBe(true);
+        expect(selector.modal.pending).toBe(true);
+
+        await flushPromises();
+
+        expect($apply.prop('disabled')).toBe(false);
+        expect(selector.modal.pending).toBe(false);
     });
 
     it('does not write to storage or cookies on Apply', async () => {
@@ -393,7 +581,7 @@ describe('ShippingDestinationSelector', () => {
         spyOn(Storage.prototype, 'setItem');
         const cookie = document.cookie;
         chooseCountry('GB');
-        submit();
+        await submit();
 
         expect(Storage.prototype.setItem).not.toHaveBeenCalled();
         expect(document.cookie).toBe(cookie);
@@ -406,7 +594,7 @@ describe('ShippingDestinationSelector', () => {
         chooseCountry('US');
         $subdivision.val('CA');
         $postalCode.val('10001');
-        submit();
+        await submit();
         chooseCountry('GB');
         $('#modal-shipping-destination').trigger(ModalEvents.open);
 
@@ -433,12 +621,12 @@ describe('ShippingDestinationSelector', () => {
         expect(document.activeElement).toBe($country[0]);
     });
 
-    it('shows the postcode error once and clears it on input', async () => {
+    it('shows the field error once and clears it on input', async () => {
         init();
         await open();
         chooseCountry('GB');
-        selector.showPostalCodeError();
-        selector.showPostalCodeError();
+        selector.showFieldError($postalCode);
+        selector.showFieldError($postalCode);
 
         const $field = $postalCode.closest('.form-field');
 
@@ -467,7 +655,7 @@ describe('ShippingDestinationSelector', () => {
 
         expect(optionalText()).toBe('State or region and postcode are optional.');
 
-        selector.showPostalCodeError();
+        selector.showFieldError($postalCode);
 
         expect(optionalText()).toBe('State or region and postcode are optional.');
     });

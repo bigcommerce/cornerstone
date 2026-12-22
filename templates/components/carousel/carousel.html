@@ -1,0 +1,29 @@
+<section class="heroCarousel"
+    data-slick='{
+        "arrows": {{arrows}},
+        "mobileFirst": true,
+        "slidesToShow": 1,
+        "slidesToScroll": 1,
+        "autoplay": true,
+        "autoplaySpeed": {{carousel.swap_frequency}},
+        "slide": "[data-hero-slide]"
+    }'
+>
+    {{#each carousel.slides}}
+        {{#if button_text}}
+            <div data-hero-slide="{{@index}}">
+                {{> components/carousel/carousel-slide-body}}
+            </div>
+        {{else}}
+            <a href="{{url}}" data-hero-slide="{{@index}}" aria-label="{{#if this.alt_text.length '!=' 0}}{{this.alt_text}}{{else}}{{lang 'carousel.slide_number' slide_number=(add @index 1)}}{{/if}}">
+                {{> components/carousel/carousel-slide-body}}
+            </a>
+        {{/if}}
+    {{/each}}
+    {{#if carousel.slides.length '>' 1}}
+        {{> components/carousel/carousel-content-announcement}}
+        {{#if play_pause_button}}
+            {{> components/carousel/carousel-play-pause-button}}
+        {{/if}}
+    {{/if}}
+</section>

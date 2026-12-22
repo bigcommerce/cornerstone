@@ -147,16 +147,10 @@
                             <dd class="definitionList-value">
                                 {{#if shipping_track.url}}
                                     <a href="{{shipping_track.url}}">
-                                {{/if}}
-
-                                {{#if show_shipping_method}}
-                                    {{shipping_track.number}} &mdash; {{shipping_method}}
-                                {{else}}
-                                    {{shipping_track.number}}
-                                {{/if}}
-
-                                {{#if shipping_track.url}}
+                                        {{> components/account/shipment-tracking-number}}
                                     </a>
+                                {{else}}
+                                    {{> components/account/shipment-tracking-number}}
                                 {{/if}}
                             </dd>
                         </dl>

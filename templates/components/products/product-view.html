@@ -48,7 +48,7 @@
             for variant/rule image replacement
         --}}
         {{#if product.images.length '>' 1 }}
-        {{> components/carousel-content-announcement}}
+        {{> components/carousel/carousel-content-announcement}}
         {{/if}}
         <figure class="productView-image"
                 data-image-gallery-main
@@ -61,18 +61,10 @@
                 {{#if product.main_image}}
                     <a href="{{getImageSrcset product.main_image (cdn theme_settings.default_image_product) 1x=theme_settings.zoom_size}}"
                         target="_blank">
-                {{/if}}
-                {{> components/common/responsive-img
-                    image=product.main_image
-                    class="productView-image--default"
-                    fallback_size=theme_settings.product_size
-                    lazyload=theme_settings.lazyload_mode
-                    default_image=theme_settings.default_image_product
-                    otherAttributes="data-main-image"
-                }}
-                {{!-- Remove the surrounding a-element if there is no main image. --}}
-                {{#if product.main_image}}
+                        {{> components/products/product-view-main-image}}
                     </a>
+                {{else}}
+                    {{> components/products/product-view-main-image}}
                 {{/if}}
             </div>
         </figure>

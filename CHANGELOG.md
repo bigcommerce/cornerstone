@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Draft
+- Refactor carousel, PDP main image and order details shipment tracking templates so no HTML tag is split across `{{#if}}` blocks, and group carousel partials in `templates/components/carousel/`
 
 ## 6.24.0 (12-23-2026)
 - Add the new Returns experience (returns v2), enabled by the `returns_v2_enabled` store setting: guest return portal, create-return page, returns list and return details with cancellation [#2667](https://github.com/bigcommerce/cornerstone/pull/2667)

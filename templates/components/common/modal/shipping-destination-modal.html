@@ -1,0 +1,54 @@
+<div id="modal-shipping-destination" class="modal modal--small" role="dialog" aria-modal="true" aria-labelledby="modal-shipping-destination-title" data-reveal>
+    {{inject 'shippingDestinationSubdivisionPlaceholder' (lang 'common.shipping_destination.subdivision_placeholder')}}
+    {{inject 'shippingDestinationPostalCodeDivider' (lang 'common.shipping_destination.postal_code_divider')}}
+    {{inject 'shippingDestinationPostalCodeDividerNoSubdivisions' (lang 'common.shipping_destination.postal_code_divider_no_subdivisions')}}
+    {{inject 'shippingDestinationPostalCodeError' (lang 'common.shipping_destination.postal_code_error')}}
+    {{inject 'state_error' (lang 'errors.state_error')}}
+    <div class="modal-header">
+        <h2 class="modal-header-title" id="modal-shipping-destination-title">{{lang 'common.shipping_destination.modal_title'}}</h2>
+        {{> components/common/modal/modal-close-btn}}
+    </div>
+    <div class="modal-body">
+        <p>{{lang 'common.shipping_destination.description'}}</p>
+        <form class="form" data-shipping-destination-form>
+            <div class="form-row form-row--half">
+                <div class="form-field">
+                    <label class="form-label" for="shipping-destination-country-code">{{lang 'common.shipping_destination.country_label'}}</label>
+                    <select class="form-select" id="shipping-destination-country-code" name="countryCode">
+                        <option value="">{{lang 'common.shipping_destination.country_placeholder'}}</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label class="form-label" for="shipping-destination-subdivision-code">{{lang 'common.shipping_destination.subdivision_label'}}</label>
+                    <select class="form-select" id="shipping-destination-subdivision-code" name="subdivisionCode" disabled>
+                        <option value="">{{lang 'common.shipping_destination.subdivision_placeholder'}}</option>
+                    </select>
+                </div>
+            </div>
+            <hr>
+            <p class="u-textAlignCenter" data-shipping-destination-divider>{{lang 'common.shipping_destination.postal_code_divider'}}</p>
+            <div class="form-field">
+                <label class="form-label" for="shipping-destination-postal-code">{{lang 'common.shipping_destination.postal_code_label'}}</label>
+                <input class="form-input"
+                       type="text"
+                       id="shipping-destination-postal-code"
+                       name="postalCode"
+                       autocomplete="postal-code"
+                       placeholder="{{lang 'common.shipping_destination.postal_code_placeholder'}}"
+                       disabled
+                >
+            </div>
+            <div class="alertBox alertBox--info" role="status" data-shipping-destination-optional>
+                <div class="alertBox-column alertBox-icon">
+                    <icon glyph="ic-success" class="icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"></path></svg></icon>
+                </div>
+                <p class="alertBox-column alertBox-message">
+                    <span>{{lang 'common.shipping_destination.optional'}}</span>
+                </p>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button button--primary" disabled>{{lang 'common.shipping_destination.apply'}}</button>
+            </div>
+        </form>
+    </div>
+</div>

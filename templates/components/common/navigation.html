@@ -7,6 +7,10 @@
         {{> components/common/currency-selector}}
     {{/or}}
 
+    {{#if shipping_destination_selector.has_selectable_shipping_destinations}}
+        {{> components/common/shipping-destination-selector}}
+    {{/if}}
+
     {{#if theme_settings.show_channels}}
         {{> components/common/channel-selector}}
     {{/if}}

@@ -5,4 +5,7 @@
     </div>
     {{> components/common/modal/modal}}
     {{> components/common/alert/alert-modal}}
+    {{#if shipping_destination_selector.has_selectable_shipping_destinations}}
+        {{> components/common/modal/shipping-destination-modal}}
+    {{/if}}
 </div>

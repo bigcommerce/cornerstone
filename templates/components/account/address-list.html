@@ -7,7 +7,38 @@
         <li class="address">
             <div class="panel panel--address">
                 <div class="panel-body">
+                    <div class="address-header">
                     <h5 class="address-title">{{first_name}} {{last_name}}</h5>
+                    {{#unless is_only_address}}
+                    <details class="address-star-menu" name="address-star-menu">
+                        <summary class="address-star"
+                                 data-tooltip="{{#if is_default_shipping}}{{#if is_default_billing}}{{lang 'account.addresses.tooltip_both'}}{{else}}{{lang 'account.addresses.tooltip_shipping'}}{{/if}}{{else}}{{#if is_default_billing}}{{lang 'account.addresses.tooltip_billing'}}{{else}}{{lang 'account.addresses.tooltip_none'}}{{/if}}{{/if}}"
+                                 aria-label="{{lang 'account.addresses.star_menu_label'}}">
+                            <svg class="address-star-icon" viewBox="0 0 24 24" width="24" height="24" focusable="false" aria-hidden="true">
+                                <path class="address-star-half address-star-half--left{{#if is_default_shipping}} is-active{{/if}}" d="M12 2L8.91 8.26L2 9.27L7 14.14L5.82 21.02L12 17.77Z"/>
+                                <path class="address-star-half address-star-half--right{{#if is_default_billing}} is-active{{/if}}" d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77Z"/>
+                                <path class="address-star-outline" d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26Z"/>
+                            </svg>
+                        </summary>
+                        <ul class="address-star-options">
+                            <li>
+                                <form action="/account.php?action=set_default_address" method="post">
+                                    <input type="hidden" name="address_id" value="{{id}}">
+                                    <input type="hidden" name="type" value="shipping">
+                                    <button type="submit" class="address-star-option"{{#if is_default_shipping}} disabled{{/if}}>{{lang 'account.addresses.set_default_shipping'}}</button>
+                                </form>
+                            </li>
+                            <li>
+                                <form action="/account.php?action=set_default_address" method="post">
+                                    <input type="hidden" name="address_id" value="{{id}}">
+                                    <input type="hidden" name="type" value="billing">
+                                    <button type="submit" class="address-star-option"{{#if is_default_billing}} disabled{{/if}}>{{lang 'account.addresses.set_default_billing'}}</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </details>
+                    {{/unless}}
+                    </div>
                     <ul class="address-details address-details--postal">
                         <li>{{company}}</li>
                         <li>{{address1}}</li>
@@ -24,7 +55,8 @@
                     <form action="{{delete_url}}" method="post" data-delete-address="{{lang 'forms.address.confirm_delete'}}">
                         <div class="form-actions">
                             <a class="button button--primary button--small" href="{{edit_url}}">{{lang 'common.edit' }}</a>
-                            <button type="submit" class="button secondary button--small">{{lang 'common.delete' }}</button>
+                            {{!-- a default address can't be deleted unless it is the customer's only address --}}
+                            <button type="submit" class="button secondary button--small"{{#unless is_only_address}}{{#or is_default_shipping is_default_billing}} disabled title="{{lang 'account.addresses.delete_blocked'}}"{{/or}}{{/unless}}>{{lang 'common.delete' }}</button>
                         </div>
                     </form>
                 </div>

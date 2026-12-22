@@ -28,6 +28,13 @@
                                 {{{dynamicComponent 'components/common/forms'}}}
                             {{/each}}
                         </div>
+                        <div class="form-field" role="radiogroup" aria-labelledby="address-type-label">
+                            <label class="form-label" id="address-type-label">{{lang 'forms.address.type.label'}}</label>
+                            <input type="radio" class="form-radio" name="address_type" id="address_type_residential" value="residential"{{#if forms.address.address_type '!=' 'commercial'}} checked{{/if}}>
+                            <label class="form-label" for="address_type_residential">{{lang 'forms.address.type.residential'}}</label>
+                            <input type="radio" class="form-radio" name="address_type" id="address_type_commercial" value="commercial"{{#if forms.address.address_type '==' 'commercial'}} checked{{/if}}>
+                            <label class="form-label" for="address_type_commercial">{{lang 'forms.address.type.commercial'}}</label>
+                        </div>
                     </fieldset>
                     <div class="form-actions">
                         <input type="submit" class="button button--primary" value="{{lang 'forms.address.submit_value'}}">

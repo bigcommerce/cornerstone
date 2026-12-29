@@ -1,6 +1,16 @@
 import Url from 'url';
 
-const encodeKey = key => encodeURIComponent(key).replace(/%5B/g, '[').replace(/%5D/g, ']');
+const replaceLoneSurrogates = value => Array.from(String(value), char => (/[\uD800-\uDFFF]/.test(char) ? '\uFFFD' : char)).join('');
+
+const encodeComponent = (value) => {
+    try {
+        return encodeURIComponent(value);
+    } catch (e) {
+        return encodeURIComponent(replaceLoneSurrogates(value));
+    }
+};
+
+const encodeKey = key => encodeComponent(key).replace(/%5B/g, '[').replace(/%5D/g, ']');
 
 const decodeFormComponent = (component) => {
     const withSpaces = component.replace(/\+/g, ' ');
@@ -43,7 +53,9 @@ const urlUtils = {
             const encodedKey = encodeKey(key);
             const values = Array.isArray(queryData[key]) ? [...new Set(queryData[key])] : [queryData[key]];
 
-            values.forEach((value) => pairs.push(`${encodedKey}=${encodeURIComponent(value)}`));
+            values
+                .filter(value => value !== undefined && value !== null)
+                .forEach(value => pairs.push(`${encodedKey}=${encodeComponent(value)}`));
         });
 
         return pairs.join('&');
@@ -57,16 +69,14 @@ const urlUtils = {
             const rawKey = separatorIndex === -1 ? queryData[i] : queryData[i].slice(0, separatorIndex);
             const rawValue = separatorIndex === -1 ? undefined : queryData[i].slice(separatorIndex + 1);
             const key = decodeFormComponent(rawKey);
-            const value = rawValue === undefined ? rawValue : decodeFormComponent(rawValue);
+            const value = rawValue === undefined ? '' : decodeFormComponent(rawValue);
 
-            if (key in params) {
-                if (Array.isArray(params[key])) {
-                    params[key].push(value);
+            if (key !== '' && key !== '__proto__') {
+                if (Object.prototype.hasOwnProperty.call(params, key)) {
+                    params[key] = [].concat(params[key], value);
                 } else {
-                    params[key] = [params[key], value];
+                    params[key] = value;
                 }
-            } else {
-                params[key] = value;
             }
         }
 

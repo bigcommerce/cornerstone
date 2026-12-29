@@ -68,6 +68,38 @@ describe('Url Utilities', () => {
             expect(urlUtil.parseQueryParams(queryInput)).toEqual(expectedResult);
         });
 
+        it('should skip empty values and null or undefined values when building', () => {
+            const parameters = {
+                empty: '',
+                missing: undefined,
+                nothing: null,
+                list: ['a', undefined, null, 'b'],
+            };
+
+            expect(urlUtil.buildQueryString(parameters)).toEqual('empty=&list=a&list=b');
+        });
+
+        it('should not throw on lone surrogates when building', () => {
+            expect(urlUtil.buildQueryString({ q: 'a\uD800b' })).toEqual('q=a%EF%BF%BDb');
+        });
+
+        it('should ignore empty keys and treat a key without a value as an empty string', () => {
+            expect(urlUtil.parseQueryParams([''])).toEqual({});
+            expect(urlUtil.parseQueryParams(['flag', '=x', 'a=1'])).toEqual({ flag: '', a: '1' });
+        });
+
+        it('should not treat inherited object properties as repeated keys', () => {
+            const params = urlUtil.parseQueryParams(['constructor=1', 'toString=2', '__proto__=3']);
+
+            expect(Object.keys(params)).toEqual(['constructor', 'toString']);
+            expect(params.constructor).toEqual('1');
+            expect(params.toString).toEqual('2');
+        });
+
+        it('should merge repeated keys that differ only by encoding', () => {
+            expect(urlUtil.parseQueryParams(['a%5B%5D=1', 'a[]=2'])).toEqual({ 'a[]': ['1', '2'] });
+        });
+
         it('should parse the input query params from the input array and return the query string object', () => {
             const queryInput = [
                 'brand[]=38',

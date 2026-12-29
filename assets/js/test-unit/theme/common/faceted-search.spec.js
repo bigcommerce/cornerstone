@@ -56,6 +56,10 @@ describe('FacetedSearch', () => {
                         + '<input name="min_price" value="0">'
                         + '<input name="max_price" value="100">'
                     + '</form>'
+                    + '<form id="facet-range-form-special-chars">'
+                        + '<input name="search_query" value="80% a&b">'
+                        + '<input name="min_price" value="0">'
+                    + '</form>'
                     + '<form id="facet-range-form-with-other-facets">'
                         + '<input name="brand[]" value="item1">'
                         + '<input name="brand[]" value="item2">'
@@ -254,6 +258,19 @@ describe('FacetedSearch', () => {
             hooks.emit(eventName, event, currentTarget);
 
             expect(urlUtils.goToUrl).toHaveBeenCalledWith('/?brand[]=item1&brand[]=item2&min_price=0&max_price=50');
+        });
+    });
+
+    describe('when price range form with special characters is submitted', () => {
+        beforeEach(() => {
+            jest.spyOn(urlUtils, 'goToUrl').mockImplementation(() => {});
+            jest.spyOn(facetedSearch.priceRangeValidator, 'areAll').mockImplementation(() => true);
+        });
+
+        it('should encode the values once', () => {
+            hooks.emit('facetedSearch-range-submitted', { preventDefault: jest.fn() }, '#facet-range-form-special-chars');
+
+            expect(urlUtils.goToUrl).toHaveBeenCalledWith('/?search_query=80%25%20a%26b&min_price=0');
         });
     });
 

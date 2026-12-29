@@ -24,9 +24,9 @@ export default class CatalogPage extends PageManager {
 
     onSortBySubmit(event, currentTarget) {
         const url = Url.parse(window.location.href, true);
-        const queryParams = $(currentTarget).serialize().split('=');
+        const queryParams = urlUtils.parseQueryParams($(currentTarget).serialize().split('&'));
 
-        url.query[queryParams[0]] = queryParams[1];
+        Object.assign(url.query, queryParams);
         delete url.query.page;
 
         event.preventDefault();

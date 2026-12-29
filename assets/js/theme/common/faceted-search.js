@@ -375,9 +375,9 @@ class FacetedSearch {
 
     onSortBySubmit(event, currentTarget) {
         const url = Url.parse(window.location.href, true);
-        const queryParams = $(currentTarget).serialize().split('=');
+        const queryParams = urlUtils.parseQueryParams($(currentTarget).serialize().split('&'));
 
-        url.query[queryParams[0]] = queryParams[1];
+        Object.assign(url.query, queryParams);
         delete url.query.page;
 
         // Url object `query` is not a traditional JavaScript Object on all systems, clone it instead
@@ -397,7 +397,7 @@ class FacetedSearch {
         }
 
         const url = Url.parse(window.location.href, true);
-        let queryParams = decodeURI($(currentTarget).serialize()).split('&');
+        let queryParams = $(currentTarget).serialize().split('&');
         queryParams = urlUtils.parseQueryParams(queryParams);
 
         for (const key in queryParams) {

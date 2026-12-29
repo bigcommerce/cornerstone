@@ -1,5 +1,27 @@
 import Url from 'url';
 
+const replaceLoneSurrogates = value => Array.from(String(value), char => (/[\uD800-\uDFFF]/.test(char) ? '\uFFFD' : char)).join('');
+
+const encodeComponent = (value) => {
+    try {
+        return encodeURIComponent(value);
+    } catch (e) {
+        return encodeURIComponent(replaceLoneSurrogates(value));
+    }
+};
+
+const encodeKey = key => encodeComponent(key).replace(/%5B/g, '[').replace(/%5D/g, ']');
+
+const decodeFormComponent = (component) => {
+    const withSpaces = component.replace(/\+/g, ' ');
+
+    try {
+        return decodeURIComponent(withSpaces);
+    } catch (e) {
+        return withSpaces;
+    }
+};
+
 const urlUtils = {
     getUrl: () => `${window.location.pathname}${window.location.search}`,
 
@@ -25,41 +47,36 @@ const urlUtils = {
     },
 
     buildQueryString: (queryData) => {
-        let out = '';
-        let key;
-        for (key in queryData) {
-            if (queryData.hasOwnProperty(key)) {
-                if (Array.isArray(queryData[key])) {
-                    let ndx;
+        const pairs = [];
 
-                    for (ndx in queryData[key]) {
-                        if (queryData[key].hasOwnProperty(ndx)) {
-                            out += `&${key}=${queryData[key][ndx]}`;
-                        }
-                    }
-                } else {
-                    out += `&${key}=${queryData[key]}`;
-                }
-            }
-        }
+        Object.keys(queryData).forEach((key) => {
+            const encodedKey = encodeKey(key);
+            const values = Array.isArray(queryData[key]) ? [...new Set(queryData[key])] : [queryData[key]];
 
-        return out.substring(1);
+            values
+                .filter(value => value !== undefined && value !== null)
+                .forEach(value => pairs.push(`${encodedKey}=${encodeComponent(value)}`));
+        });
+
+        return pairs.join('&');
     },
 
     parseQueryParams: (queryData) => {
         const params = {};
 
         for (let i = 0; i < queryData.length; i++) {
-            const temp = queryData[i].split('=');
+            const separatorIndex = queryData[i].indexOf('=');
+            const rawKey = separatorIndex === -1 ? queryData[i] : queryData[i].slice(0, separatorIndex);
+            const rawValue = separatorIndex === -1 ? undefined : queryData[i].slice(separatorIndex + 1);
+            const key = decodeFormComponent(rawKey);
+            const value = rawValue === undefined ? '' : decodeFormComponent(rawValue);
 
-            if (temp[0] in params) {
-                if (Array.isArray(params[temp[0]])) {
-                    params[temp[0]].push(temp[1]);
+            if (key !== '' && key !== '__proto__') {
+                if (Object.prototype.hasOwnProperty.call(params, key)) {
+                    params[key] = [].concat(params[key], value);
                 } else {
-                    params[temp[0]] = [params[temp[0]], temp[1]];
+                    params[key] = value;
                 }
-            } else {
-                params[temp[0]] = temp[1];
             }
         }
 

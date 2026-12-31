@@ -57,6 +57,117 @@
         }
     }
 
+    // Default address star: left half = default shipping, right half = default billing
+    .address-header {
+        align-items: center;
+        display: flex;
+        justify-content: space-between;
+        margin: 0 0 spacing("half");
+
+        .address-title {
+            margin: 0;
+        }
+    }
+
+    // Star acts as a menu toggle (<details>/<summary>), options wired up separately
+    .address-star-menu {
+        flex-shrink: 0;
+        margin-left: spacing("half");
+        position: relative;
+    }
+
+    .address-star {
+        cursor: pointer;
+        line-height: 0;
+        list-style: none;
+
+        &::-webkit-details-marker {
+            display: none;
+        }
+
+        &::marker {
+            content: "";
+        }
+
+        // Hover tooltip explaining the star (native title is unreliable on <summary>)
+        &[data-tooltip]:hover::after,
+        &[data-tooltip]:focus-visible::after {
+            background-color: #333;
+            border-radius: 2px;
+            color: #fff;
+            content: attr(data-tooltip);
+            font-size: fontSize("smallest");
+            line-height: 1.4;
+            padding: spacing("quarter") spacing("half");
+            pointer-events: none;
+            position: absolute;
+            right: 0;
+            top: 100%;
+            white-space: nowrap;
+            z-index: 3;
+        }
+    }
+
+    // Hide the tooltip while the menu is open so the two don't overlap
+    .address-star-menu[open] .address-star::after {
+        display: none;
+    }
+
+    .address-star-options {
+        background-color: #fff;
+        border: 1px solid #ccc;
+        border-radius: 2px;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+        list-style: none;
+        margin: spacing("quarter") 0 0;
+        min-width: remCalc(190px);
+        padding: spacing("eighth") 0;
+        position: absolute;
+        right: 0;
+        top: 100%;
+        z-index: 2;
+    }
+
+    .address-star-options form {
+        margin: 0;
+    }
+
+    .address-star-option {
+        background: none;
+        border: 0;
+        cursor: pointer;
+        display: block;
+        font-size: fontSize("smaller");
+        padding: spacing("quarter") spacing("half");
+        text-align: left;
+        width: 100%;
+
+        &:hover:not(:disabled),
+        &:focus:not(:disabled) {
+            background-color: #f0f0f0;
+        }
+
+        &:disabled {
+            color: #999;
+            cursor: default;
+        }
+    }
+
+    .address-star-half {
+        fill: transparent;
+
+        &.is-active {
+            fill: #f5b301;
+        }
+    }
+
+    .address-star-outline {
+        fill: none;
+        stroke: #999;
+        stroke-linejoin: round;
+        stroke-width: 1;
+    }
+
     .form-actions {
         margin-bottom: -(spacing("half"));
         margin-top: spacing("single");

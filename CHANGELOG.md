@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Draft
+- Include visually hidden option text in color and image swatch labels [#2763](https://github.com/bigcommerce/cornerstone/pull/2763)
 - Fix faceted search, sort and price range URLs: encode query string keys and values, so values with `%`, `&`, `#` or `+` no longer produce requests that the storefront rejects with 400 [#2761](https://github.com/bigcommerce/cornerstone/pull/2761)
 
 ## 6.24.0 (12-23-2026)

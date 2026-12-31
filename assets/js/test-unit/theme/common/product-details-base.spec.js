@@ -46,6 +46,55 @@ const selectOption = (values) => {
 
 const labelFor = ($scope, valueId) => $scope.find(`[data-product-attribute-value="${valueId}"]`);
 
+describe('ProductDetailsBase variant stock', () => {
+    it('disables purchasing when a sold-out variant clears the previous stock', () => {
+        const $scope = $(`
+            <div>
+                <div id="add-to-cart-wrapper">
+                    <div class="alertBox--error"></div>
+                    <button id="form-action-addToCart"></button>
+                </div>
+                <div class="form-field--increments"><input value="1" /></div>
+                <div data-add-to-cart-wallet-buttons></div>
+            </div>
+        `);
+        const instance = makeInstance($scope);
+        instance.context = {};
+        instance.picklistBackorder = { render: () => {}, getSellLimitViolation: () => null };
+        const vm = instance.getViewModel($scope);
+        const $soldOut = $scope.find('.alertBox--error');
+        const inStock = { purchasable: true, instock: true, available_to_sell: 12 };
+
+        instance.updateView(inStock);
+        expect(vm.$addToCart.prop('disabled')).toBe(false);
+        expect($soldOut.css('display')).toBe('none');
+
+        instance.updateView({ purchasable: true, instock: false, available_to_sell: null, stock: null });
+        expect(vm.$addToCart.prop('disabled')).toBe(true);
+        expect(vm.$increments.prop('disabled')).toBe(true);
+        expect(vm.$walletButtons.css('display')).toBe('none');
+        expect($soldOut.css('display')).not.toBe('none');
+
+        instance.updateView(inStock);
+        expect(vm.$addToCart.prop('disabled')).toBe(false);
+        expect(vm.$walletButtons.css('display')).not.toBe('none');
+    });
+
+    it('preserves omitted quantities and clears explicit nulls while respecting the stock fallback', () => {
+        const instance = makeInstance($('<div>'));
+        instance.context = {};
+        instance.updateBackorderContext({ available_to_sell: 5, available_on_hand: 3, available_for_backorder: 2 });
+        instance.updateBackorderContext({});
+        expect(instance.context).toMatchObject({ availableToSell: 5, availableOnHand: 3, availableForBackorder: 2 });
+
+        instance.updateBackorderContext({ available_on_hand: null, stock: 0 });
+        expect(instance.context.availableOnHand).toBe(0);
+
+        instance.updateBackorderContext({ available_to_sell: null, stock: null, available_for_backorder: null });
+        expect(instance.context).toMatchObject({ availableToSell: null, availableOnHand: null, availableForBackorder: null });
+    });
+});
+
 describe('ProductDetailsBase.updateAddToCartForQty()', () => {
     let $scope;
     let instance;

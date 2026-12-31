@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Draft
+- Clear stale stock when switching to a sold-out variant so Add to Cart and wallet buttons reflect the current selection [#2762](https://github.com/bigcommerce/cornerstone/pull/2762)
 - Fix faceted search, sort and price range URLs: encode query string keys and values, so values with `%`, `&`, `#` or `+` no longer produce requests that the storefront rejects with 400 [#2761](https://github.com/bigcommerce/cornerstone/pull/2761)
 
 ## 6.24.0 (12-23-2026)

@@ -567,15 +567,18 @@ export default class ProductDetailsBase {
     }
 
     updateBackorderContext(data) {
+        // Omitted quantities keep the current context, but explicit nulls clear the previous variant's stock.
         if (typeof data.available_on_hand === 'number') {
             this.context.availableOnHand = data.available_on_hand;
         } else if (typeof data.stock === 'number') {
             this.context.availableOnHand = data.stock;
+        } else if (data.available_on_hand === null || data.stock === null) {
+            this.context.availableOnHand = null;
         }
-        if (typeof data.available_for_backorder === 'number') {
+        if (typeof data.available_for_backorder === 'number' || data.available_for_backorder === null) {
             this.context.availableForBackorder = data.available_for_backorder;
         }
-        if (typeof data.available_to_sell === 'number') {
+        if (typeof data.available_to_sell === 'number' || data.available_to_sell === null) {
             this.context.availableToSell = data.available_to_sell;
         }
         if (typeof data.show_backorder_availability_prompt === 'boolean') {
